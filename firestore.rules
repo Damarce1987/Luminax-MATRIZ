@@ -1,0 +1,276 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Seguridad Global: Denegar por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- AYUDANTES DE VALIDACIÓN ---
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn(); }
+    function isAdmin() { 
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'jhoanacabana16@gmail.com'
+      ); 
+    }
+    function isOwner(data) { return data.userId == request.auth.uid || data.ownerId == request.auth.uid; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function requestTime() { return request.time; }
+
+    function isValidBridgeNode(data) {
+      return data.keys().hasAll(['location', 'status', 'ownerId']) &&
+             data.keys().size() <= 6 &&
+             data.location is string && data.location.size() <= 200 &&
+             data.status in ['Active', 'Synchronizing', 'Standby'] &&
+             data.ownerId == request.auth.uid;
+    }
+
+    function isValidAuditLog(data) {
+        return data.keys().hasAll(['userId', 'actionType', 'entity', 'timestamp']) &&
+               data.userId is string && data.userId.size() <= 128 &&
+               data.actionType is string && data.actionType.size() <= 100 &&
+               data.entity is string && data.entity.size() <= 100 &&
+               data.timestamp is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['type', 'amount', 'userId', 'timestamp']) &&
+             data.type in ['Fiat', 'Digital Asset', 'Service Token'] &&
+             data.amount is number &&
+             data.userId == request.auth.uid &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidVaultAsset(data) {
+      return data.keys().hasAll(['name', 'ownerId', 'payloadHash', 'encryptionLevel']) &&
+             data.encryptionLevel in ['Zero-Knowledge', 'Quantum-Resistant'] &&
+             data.ownerId == request.auth.uid &&
+             data.payloadHash is string && data.payloadHash.size() == 64;
+    }
+
+    function isValidFinding(data) {
+      return data.keys().hasAll(['date', 'category', 'description', 'jurisdiction', 'userId']) &&
+             data.category in ['Contractual', 'Financial', 'Operational', 'Regulatory'] &&
+             data.confidentialityLevel in ['High', 'Extremely High'] &&
+             data.status in ['Verified', 'Unverified', 'Flagged'] &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.jurisdiction is string && data.jurisdiction.size() <= 100 &&
+             data.userId == request.auth.uid;
+    }
+
+    function isValidAlert(data) {
+        return data.keys().hasAll(['entityName', 'region', 'type', 'severity', 'detectedAt', 'status']) &&
+               data.type in ['Financial', 'Contractual', 'Regulatory'] &&
+               data.severity in ['critical', 'warning', 'info'] &&
+               data.status in ['pending-investigation', 'investigating', 'resolved'] &&
+               data.entityName is string && data.entityName.size() <= 200 &&
+               data.region is string && data.region.size() <= 100;
+    }
+
+    function isValidAsset(data) {
+        return data.keys().hasAll(['assetName', 'type', 'location', 'status']) &&
+               data.type in ['Mineral', 'Financial', 'Technological', 'Inmaterial'] &&
+               data.status in ['In Transit', 'Secure', 'At Risk', 'Patented'] &&
+               data.assetName is string && data.assetName.size() <= 200 &&
+               data.location is string && data.location.size() <= 200;
+    }
+
+    function isValidCommercialSale(data) {
+        return data.keys().hasAll(['productId', 'category', 'amount', 'paymentMethod', 'timestamp']) &&
+               data.category in ['Software License', 'Hardware Component', 'SaaS Access', 'Tech Support'] &&
+               data.paymentMethod in ['Fiat', 'Crypto', 'Token'] &&
+               data.amount is number &&
+               data.timestamp is timestamp;
+    }
+
+    function isValidScientificFinding(data) {
+        return data.keys().hasAll(['title', 'discoveryType', 'encryptionHash', 'legalStatus', 'createdAt']) &&
+               data.discoveryType in ['Mineral Deposit Theory', 'Ancestral Map', 'Predictive Coordinate', 'Algorithmic Pattern'] &&
+               data.legalStatus in ['Industrial Secret', 'Copyrighted', 'Draft', 'Proprietary'] &&
+               data.encryptionHash is string && data.encryptionHash.size() == 64 &&
+               data.createdAt is timestamp;
+    }
+
+    function isValidFiscalPeriod(data) {
+        return data.keys().hasAll(['year', 'phase', 'income', 'status']) &&
+               data.year is string && data.year.size() == 4 &&
+               data.income is number &&
+               data.status in ['Completed', 'Active', 'Pending'];
+    }
+
+    function isValidBankJustification(data) {
+        return data.keys().hasAll(['userId', 'totalAmount', 'justificationText', 'status']) &&
+               data.userId == request.auth.uid &&
+               data.totalAmount is number &&
+               data.status in ['Generated', 'Submitted', 'Approved'];
+    }
+
+    function isValidInvestigation(data) {
+        return data.keys().hasAll(['linkedAlertId', 'date', 'investigatorId', 'findingsDescription', 'confidentiality', 'status']) &&
+               data.confidentiality in ['High', 'Extreme'] &&
+               data.status in ['Open', 'In Progress', 'Closed'] &&
+               data.findingsDescription is string && data.findingsDescription.size() <= 5000 &&
+               data.investigatorId is string;
+    }
+
+    function isValidRegulatorySync(data) {
+        return data.keys().hasAll(['entity', 'status', 'noPendingNotifications', 'updatedAt']) &&
+               data.entity is string && data.entity.size() <= 100 &&
+               data.status in ['Verified', 'Pending', 'Action Required'] &&
+               data.noPendingNotifications is bool &&
+               data.updatedAt is timestamp;
+    }
+
+    function isValidQuantumLedger(data) {
+        return data.keys().hasAll(['event', 'payload', 'timestamp']) &&
+               data.event is string && data.event.size() <= 200 &&
+               data.timestamp is timestamp;
+    }
+
+    function isValidUserFeedback(data) {
+      return data.keys().hasAll(['type', 'message', 'timestamp', 'status', 'severity']) &&
+             data.type in ['bug', 'suggestion', 'improvement', 'other'] &&
+             data.severity in ['low', 'medium', 'high', 'critical'] &&
+             data.status in ['new', 'reviewed', 'resolved'] &&
+             data.message is string && data.message.size() <= 2000 &&
+             data.timestamp is timestamp &&
+             (data.userId == null || data.userId == request.auth.uid) &&
+             (data.assignedOwner == null || data.assignedOwner is string);
+    }
+
+    // --- REGLAS DE COLECCIÓN ---
+
+    match /bridge_nodes/{nodeId} {
+      allow get: if isVerified() && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(nodeId) && isValidBridgeNode(incoming());
+      allow update: if isVerified() && isValidBridgeNode(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resonanceFilter', 'latency']) &&
+        incoming().ownerId == existing().ownerId
+      );
+      allow delete: if isVerified() && isOwner(existing());
+    }
+
+    match /transactions/{txId} {
+      allow get: if isVerified() && isOwner(existing());
+      allow list: if isVerified() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(txId) && isValidTransaction(incoming());
+      // Las transacciones son inmutables por diseño ético de Lumina Bridge
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /vaults/{vaultId} {
+      allow get: if isVerified() && isOwner(existing());
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(vaultId) && isValidVaultAsset(incoming());
+      allow update: if isVerified() && isValidVaultAsset(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'payloadHash']) &&
+        incoming().ownerId == existing().ownerId
+      );
+      allow delete: if isVerified() && isOwner(existing());
+    }
+
+    match /findings/{findingId} {
+      allow get: if isVerified() && isOwner(existing());
+      allow list: if isVerified() && existing().userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(findingId) && isValidFinding(incoming());
+      allow update: if isVerified() && isValidFinding(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'description', 'confidentialityLevel']) &&
+        incoming().userId == existing().userId
+      );
+      allow delete: if isVerified() && isOwner(existing());
+    }
+
+    match /alerts/{alertId} {
+      allow get: if isVerified();
+      allow list: if isVerified();
+      allow create: if isVerified() && isValidId(alertId) && isValidAlert(incoming());
+      allow update: if isVerified() && isValidAlert(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isVerified();
+    }
+
+    match /assets/{assetId} {
+      allow read: if isVerified();
+      allow write: if isVerified() && isValidId(assetId) && isValidAsset(incoming());
+    }
+
+    match /investigations/{invId} {
+      allow read: if isVerified();
+      allow write: if isVerified() && isValidId(invId) && isValidInvestigation(incoming());
+    }
+
+    match /feedback/{feedbackId} {
+      allow create: if isSignedIn() && isValidId(feedbackId) && isValidUserFeedback(incoming());
+      // Admins can see all feedback, users can only see their own
+      allow read, list: if isVerified() && (isAdmin() || existing().userId == request.auth.uid);
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && isValidId(logId) && isValidAuditLog(incoming());
+    }
+
+    match /commercial_sales/{saleId} {
+      allow read: if isVerified();
+      allow create: if isAdmin() && isValidId(saleId) && isValidCommercialSale(incoming());
+    }
+
+    match /scientific_findings/{findingId} {
+      allow read: if isVerified();
+      allow create: if isAdmin() && isValidId(findingId) && isValidScientificFinding(incoming());
+      allow update: if false; // Inmaterial discovery IP is immutable once logged
+    }
+    
+    match /fiscal_periods/{periodId} {
+      allow read: if isVerified();
+      allow write: if isAdmin();
+    }
+
+    match /bank_justifications/{justificationId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidBankJustification(incoming());
+    }
+    
+    match /strategic_assets_2025/{assetId} {
+        allow read: if isVerified();
+        allow write: if isAdmin();
+    }
+
+    match /health_shield_telemetry/{id} {
+        allow read: if isVerified();
+        allow write: if isAdmin();
+    }
+
+    match /sovereign_assets/{id} {
+        allow read: if isVerified();
+        allow write: if isAdmin();
+    }
+
+    match /admins/{adminId} {
+        allow read: if isVerified() && (adminId == request.auth.uid || isAdmin());
+        allow write: if false; // Admins are managed via console for maximum security
+    }
+    
+    match /regulatory_sync/{syncId} {
+      allow read: if isVerified();
+      allow write: if isAdmin();
+    }
+
+    match /quantum_ledger/{ledgerId} {
+      allow read: if isVerified();
+      allow create: if isValidQuantumLedger(incoming());
+    }
+    
+    match /system_governance/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

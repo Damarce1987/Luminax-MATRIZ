@@ -1,0 +1,344 @@
+{
+  "entities": {
+    "BridgeNode": {
+      "title": "Nodo de Enlace",
+      "description": "Infraestructura local para el procesamiento de ecos de valor.",
+      "type": "object",
+      "properties": {
+        "location": { "type": "string" },
+        "status": { "type": "string", "enum": ["Active", "Synchronizing", "Standby"] },
+        "latency": { "type": "number" },
+        "resonanceFilter": { "type": "number" },
+        "ownerId": { "type": "string" }
+      },
+      "required": ["location", "status", "ownerId"]
+    },
+    "HybridTransaction": {
+      "title": "Transacción Híbrida",
+      "description": "Registro de intercambio de valor entre activos digitales y fiat.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["Fiat", "Digital Asset", "Service Token"] },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["Settled", "Pending", "Canceled"] },
+        "userId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "amount", "userId", "timestamp"]
+    },
+    "PrivacyVault": {
+      "title": "Bóveda de Privacidad del Yo",
+      "description": "Almacenamiento cifrado Zero-Knowledge para activos personales.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "encryptionLevel": { "type": "string", "enum": ["Zero-Knowledge", "Quantum-Resistant"] },
+        "payloadHash": { "type": "string" },
+        "ownerId": { "type": "string" }
+      },
+      "required": ["name", "ownerId", "payloadHash"]
+    },
+    "DueDiligenceFinding": {
+      "title": "Hallazgo de Due Diligence",
+      "description": "Registro de hallazgos de vigilancia forense e investigación internacional.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "format": "date-time" },
+        "category": { "type": "string", "enum": ["Contractual", "Financial", "Operational", "Regulatory"] },
+        "description": { "type": "string" },
+        "confidentialityLevel": { "type": "string", "enum": ["High", "Extremely High"] },
+        "status": { "type": "string", "enum": ["Verified", "Unverified", "Flagged"] },
+        "jurisdiction": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["date", "category", "description", "jurisdiction", "userId"]
+    },
+    "ComplianceAlert": {
+      "title": "Alerta de Cumplimiento",
+      "description": "Alerta automática sobre irregularidades detectadas.",
+      "type": "object",
+      "properties": {
+        "entityName": { "type": "string" },
+        "region": { "type": "string" },
+        "type": { "type": "string", "enum": ["Financial", "Contractual", "Regulatory"] },
+        "severity": { "type": "string", "enum": ["critical", "warning", "info"] },
+        "detectedAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending-investigation", "investigating", "resolved"] }
+      },
+      "required": ["entityName", "region", "type", "severity", "detectedAt", "status"]
+    },
+    "AssetTracking": {
+      "title": "Seguimiento de Activos",
+      "description": "Monitoreo de activos mineros y financieros.",
+      "type": "object",
+      "properties": {
+        "assetName": { "type": "string" },
+        "type": { "type": "string", "enum": ["Mineral", "Financial", "Technological", "Inmaterial"] },
+        "location": { "type": "string" },
+        "status": { "type": "string", "enum": ["In Transit", "Secure", "At Risk", "Patented"] },
+        "activityCode": { "type": "string", "enum": ["6201", "7210", "4791"] }
+      },
+      "required": ["assetName", "type", "location", "status"]
+    },
+    "CommercialSale": {
+      "title": "Venta Comercial (Actividad 6201/4791)",
+      "description": "Registro de ingresos por software, hardware y servicios SaaS.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "category": { "type": "string", "enum": ["Software License", "Hardware Component", "SaaS Access", "Tech Support"] },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["Fiat", "Crypto", "Token"] },
+        "invoiceNumber": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "category", "amount", "paymentMethod", "timestamp"]
+    },
+    "ScientificFinding": {
+      "title": "Descubrimiento Científico (Actividad 7210)",
+      "description": "Propiedad Intelectual y Secretos Industriales de investigación teórica.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "discoveryType": { "type": "string", "enum": ["Mineral Deposit Theory", "Ancestral Map", "Predictive Coordinate", "Algorithmic Pattern"] },
+        "encryptionHash": { "type": "string" },
+        "legalStatus": { "type": "string", "enum": ["Industrial Secret", "Copyrighted", "Draft", "Proprietary"] },
+        "jurisdiction": { "type": "string" },
+        "vibrationalFrequency": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "discoveryType", "encryptionHash", "legalStatus", "createdAt"]
+    },
+    "InvestigationEntry": {
+      "title": "Registro de Investigación",
+      "description": "Detalles de la investigación forense.",
+      "type": "object",
+      "properties": {
+        "linkedAlertId": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "investigatorId": { "type": "string" },
+        "findingsDescription": { "type": "string" },
+        "confidentiality": { "type": "string", "enum": ["High", "Extreme"] },
+        "status": { "type": "string", "enum": ["Open", "In Progress", "Closed"] }
+      },
+      "required": ["linkedAlertId", "date", "investigatorId", "findingsDescription", "confidentiality", "status"]
+    },
+    "RegulatorySync": {
+      "title": "Sincronización Regulatoria",
+      "description": "Estado de conexión y cumplimiento con entes reguladores (DIAN, SIC, etc.).",
+      "type": "object",
+      "properties": {
+        "entity": { "type": "string" },
+        "status": { "type": "string", "enum": ["Verified", "Pending", "Action Required"] },
+        "lastDocumentDate": { "type": "string" },
+        "noPendingNotifications": { "type": "boolean" },
+        "verificationHash": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entity", "status", "noPendingNotifications", "updatedAt"]
+    },
+    "FiscalPeriod": {
+      "title": "Periodo Fiscal (2023-2026)",
+      "description": "Consolidación anual de tracción comercial e IP.",
+      "type": "object",
+      "properties": {
+        "year": { "type": "string" },
+        "phase": { "type": "string" },
+        "income": { "type": "number" },
+        "expenses": { "type": "number" },
+        "ipValue": { "type": "number" },
+        "status": { "type": "string", "enum": ["Completed", "Active", "Pending"] },
+        "soportes": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["year", "phase", "income", "status"]
+    },
+    "BankJustification": {
+      "title": "Justificación Bancaria",
+      "description": "Plantillas y registros de origen de fondos legalizados.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "totalAmount": { "type": "number" },
+        "currency": { "type": "string" },
+        "justificationText": { "type": "string" },
+        "status": { "type": "string", "enum": ["Generated", "Submitted", "Approved"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "totalAmount", "justificationText", "status"]
+    },
+
+    "UserFeedback": {
+      "title": "User Feedback",
+      "description": "Feedback, bug reports, and suggestions from users.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "type": { "type": "string", "enum": ["bug", "suggestion", "improvement", "other"] },
+        "message": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["new", "reviewed", "resolved"] },
+        "context": { "type": "string" }
+      },
+      "required": ["type", "message", "timestamp", "status"]
+    },
+    "GovernanceDeclaration": {
+      "title": "Governance Declaration",
+      "description": "Oficial legal declaration of LuminaOfSol autonomy.",
+      "type": "object",
+      "properties": {
+        "declaredBy": { "type": "string" },
+        "cc": { "type": "string" },
+        "status": { "type": "string", "enum": ["Autonomous", "Under Audit", "Locked"] },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "legalJurisdiction": { "type": "string" },
+        "focusAreas": { "type": "array", "items": { "type": "string" } },
+        "operationalZone": { "type": "string" },
+        "startDate": { "type": "string" }
+      },
+      "required": ["declaredBy", "cc", "status", "timestamp", "legalJurisdiction", "focusAreas", "operationalZone", "startDate"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "System-wide audit trail of user actions and modifications.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actionType": { "type": "string" },
+        "entity": { "type": "string" },
+        "entityId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "details": { "type": "string" }
+      },
+      "required": ["userId", "actionType", "entity", "timestamp"]
+    },
+    "HealthShieldTelemetry": {
+      "title": "HealthShield Telemetry",
+      "description": "Clinical integrity and biomedical IoT telemetry.",
+      "type": "object",
+      "properties": {
+        "project": { "type": "string" },
+        "auditStatus": { "type": "object" },
+        "biomedicalIoT": { "type": "array", "items": { "type": "object" } },
+        "privacyEnclave": { "type": "object" }
+      },
+      "required": ["project", "auditStatus"]
+    },
+    "SovereignAssetNexus": {
+      "title": "Sovereign Asset Nexus",
+      "description": "Global asset orchestration and customs compliance.",
+      "type": "object",
+      "properties": {
+        "project": { "type": "string" },
+        "assetAudit": { "type": "object" },
+        "customsCompliance": { "type": "object" },
+        "royaltyEngine": { "type": "object" }
+      },
+      "required": ["project", "assetAudit", "customsCompliance"]
+    },
+    "QuantumLedgerEntry": {
+      "title": "Quantum Ledger Entry",
+      "description": "Immutable log of system events and agentic audit trails.",
+      "type": "object",
+      "properties": {
+        "event": { "type": "string" },
+        "payload": { "type": "object" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["event", "payload", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/bridge_nodes/{nodeId}": {
+      "schema": "BridgeNode",
+      "description": "Nodos de enlace distribuidos."
+    },
+    "/transactions/{txId}": {
+      "schema": "HybridTransaction",
+      "description": "Historial de transacciones de monetización híbrida."
+    },
+    "/vaults/{vaultId}": {
+      "schema": "PrivacyVault",
+      "description": "Activos cifrados del usuario."
+    },
+    "/findings/{findingId}": {
+      "schema": "DueDiligenceFinding",
+      "description": "Hallazgos de auditoría de due diligence internacional."
+    },
+    "/alerts/{alertId}": {
+      "schema": "ComplianceAlert",
+      "description": "Alertas automáticas de cumplimiento."
+    },
+    "/assets/{assetId}": {
+      "schema": "AssetTracking",
+      "description": "Seguimiento de activos estratégicos."
+    },
+    "/investigations/{investigationId}": {
+      "schema": "InvestigationEntry",
+      "description": "Investigaciones forenses abiertas."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": "UserFeedback",
+      "description": "Feedback, bug reports and suggestions."
+    },
+    "/system_governance/official_declaration": {
+      "schema": "GovernanceDeclaration",
+      "description": "Declaración oficial de autonomía y titularidad."
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Trail de auditoría del sistema."
+    },
+    "/commercial_sales/{saleId}": {
+      "schema": "CommercialSale",
+      "description": "Registro de ingresos por comercio tecnológico legalizado."
+    },
+    "/scientific_findings/{findingId}": {
+      "schema": "ScientificFinding",
+      "description": "Matriz de descubrimientos de conocimiento inmaterial (Secretos Industriales)."
+    },
+    "/fiscal_periods/{periodId}": {
+      "schema": "FiscalPeriod",
+      "description": "Histórico de consolidación patrimonial 2023-2026."
+    },
+    "/bank_justifications/{justificationId}": {
+      "schema": "BankJustification",
+      "description": "Registros de justificación de origen de fondos para bancos."
+    },
+    "/regulatory_sync/{syncId}": {
+      "schema": "RegulatorySync",
+      "description": "Nodos de validación regulatoria nacional e internacional."
+    },
+    "/strategic_assets_2025/{assetId}": {
+      "schema": "AssetTracking",
+      "description": "Cartera estratégica de activos validados 2025+."
+    },
+    "/health_shield_telemetry/{id}": {
+      "schema": "HealthShieldTelemetry",
+      "description": "Telemetría de integridad clínica."
+    },
+    "/sovereign_assets/{id}": {
+      "schema": "SovereignAssetNexus",
+      "description": "Nexo de activos soberanos globales."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "email": { "type": "string" },
+          "role": { "type": "string" }
+        },
+        "required": ["email"]
+      },
+      "description": "Administradores del sistema."
+    },
+    "/quantum_ledger/{entryId}": {
+      "schema": "QuantumLedgerEntry",
+      "description": "Registro inmutable de transacciones y eventos de agentes."
+    }
+  }
+}

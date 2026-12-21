@@ -1,0 +1,12 @@
+{
+  "name": "LuminaX OmniPulse: Global Business Intelligence",
+  "description": "Ecosistema descentralizado de inteligencia financiera y operativa soberana. Incluye hubs de investigación grounded de Google NotebookLM para análisis de mercados globales, cumplimiento DIAN-NSR y oráculos de commodities.",
+  "requestFramePermissions": [
+    "geolocation",
+    "microphone",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

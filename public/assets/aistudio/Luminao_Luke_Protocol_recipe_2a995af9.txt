@@ -1,0 +1,26 @@
+PROJECT: Luminao Luke Protocol
+TAGLINE: Monitoreo inteligente y transparente para ecosistemas de activos digitales
+
+TECH STACK:
+- Frontend: Next.js 14 con Tailwind CSS y Framer Motion
+- Backend: Node.js con NestJS y arquitectura orientada a eventos
+- Database: PostgreSQL con Prisma ORM y Redis para caché de alta velocidad
+- Auth: NextAuth.js con integración de Web3 (SIWE - Sign-In with Ethereum)
+- Deployment: Vercel para Edge Computing con contenedores Docker en AWS
+
+CORE FEATURES:
+- Notificación en tiempo real de transacciones On-Chain mediante Webhooks
+- Dashboard de auditoría financiera para transparencia operativa
+- Cumplimiento normativo mediante filtros de procedencia (AML/KYC integration)
+- Filtro de Frecuencia para personalización de alertas de usuario
+- Arquitectura de Privacidad Ética con encriptación de extremo a extremo
+
+ARCHITECTURE:
+Event-Driven Microservices utilizando WebSockets para streaming de datos de blockchain en tiempo real y una arquitectura de almacenamiento inmutable para auditoría.
+
+ROADMAP:
+1. Implementar nodo de escucha para monitoreo de logs de contratos inteligentes
+2. Desarrollar middleware para validación y filtrado de eventos de tokens
+3. Configurar panel de control con indicadores clave de rendimiento del token LUKE
+4. Integrar servicios de auditoría externa y regulaciones de activos digitales
+5. Ejecutar despliegue en red de pruebas (Testnet) antes del lanzamiento en Mainnet

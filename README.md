@@ -1,11 +1,12 @@
-<div align="center">
+# LuminaX - Arquitectura Modular de Gestión de Activos
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Plataforma de gestión de activos intangibles, cumplimiento fiscal y preservación de investigación científica.
 
-  <h1>Built with AI Studio</h2>
+## Arquitectura de Datos (Segregación Estricta)
+Para asegurar el cumplimiento legal y la protección de datos, la plataforma está organizada en módulos independientes con aislamiento lógico:
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- `/src/modules/fiscal`: Gestión de facturación (UBL/DIAN) y cumplimiento fiscal.
+- `/src/modules/ip`: Registro y formalización de software y patentes (DNDA).
+- `/src/modules/forensic`: Bóveda encriptada para investigación científica (ADN funcional, física cuántica) y registros forenses.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
-
-</div>
+Esta estructura previene la mezcla de activos y minimiza riesgos ante auditorías o litigios.
