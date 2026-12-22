@@ -26,10 +26,12 @@ import {
     FileText,
     WifiOff,
     Database,
-    Send
+    Send,
+    Download
 } from 'lucide-react';
 import DianResolutionGuide from './DianResolutionGuide';
 import DianSoftwareHabilitationGuide from './DianSoftwareHabilitationGuide';
+import EfConnectionStringDiagnostic from './EfConnectionStringDiagnostic';
 import { useAppStore } from '../store/useAppStore';
 import { transmitirXmlDian, preSignValidateXml } from '../services/dianWebService';
 import {
@@ -40,6 +42,11 @@ import {
     CUFEParams
 } from '../services/dianCryptoUtils';
 import { createAuditRecord, stringifyLogRecord } from '../services/auditLogger';
+import {
+    recordPreSignValidationLog,
+    exportComplianceBundleNow,
+    loadPreSignLogs
+} from '../services/dianComplianceBundle';
 
 interface TestDoc {
     name: string;
@@ -249,8 +256,14 @@ export const DianStatusWidget: React.FC = () => {
                 }
 
                 const preSignRes = await preSignValidateXml(xmlPayload);
+                const loggedPreSign = await recordPreSignValidationLog({
+                    xmlContent: xmlPayload,
+                    apiResult: preSignRes,
+                    source: 'COLA_OFFLINE_SYNC',
+                    fallbackDocumentId: item.documentName
+                });
                 logMessage(
-                    `[REAL / VERIFICADO] Pre-Firma UBL 2.1 (${item.documentName}): SHA-256 ${preSignRes.xmlSha256.slice(0, 16)}... · ${preSignRes.latencyMs}ms · ${preSignRes.report.checks.filter(c => c.status === 'PASS').length}/${preSignRes.report.checks.length} checks`
+                    `[REAL / VERIFICADO] Pre-Firma UBL 2.1 (${item.documentName}): SHA-384 ${loggedPreSign.xmlSha384.slice(0, 16)}... · SHA-256 ${preSignRes.xmlSha256.slice(0, 16)}... · ${preSignRes.latencyMs}ms · ${preSignRes.report.checks.filter(c => c.status === 'PASS').length}/${preSignRes.report.checks.length} checks`
                 );
 
                 if (!preSignRes.report.passedStructureAndNamespaces) {
@@ -505,8 +518,15 @@ export const DianStatusWidget: React.FC = () => {
                 const preSignRes = await preSignValidateXml(xmlContent);
                 if (!isMounted) return;
 
+                const loggedPreSign = await recordPreSignValidationLog({
+                    xmlContent,
+                    apiResult: preSignRes,
+                    source: 'TEST_SET_HABILITACION',
+                    fallbackDocumentId: docNum
+                });
+
                 logMessage(
-                    `[REAL / VERIFICADO] Pre-Firma UBL 2.1: SHA-256 ${preSignRes.xmlSha256.slice(0, 16)}... · ${preSignRes.latencyMs}ms · Estructura ${preSignRes.report.passedStructureAndNamespaces ? 'VÁLIDA' : 'RECHAZADA'}`
+                    `[REAL / VERIFICADO] Pre-Firma UBL 2.1: SHA-384 ${loggedPreSign.xmlSha384.slice(0, 16)}... · SHA-256 ${preSignRes.xmlSha256.slice(0, 16)}... · ${preSignRes.latencyMs}ms · Estructura ${preSignRes.report.passedStructureAndNamespaces ? 'VÁLIDA' : 'RECHAZADA'}`
                 );
 
                 if (!preSignRes.report.passedStructureAndNamespaces) {
@@ -604,6 +624,91 @@ export const DianStatusWidget: React.FC = () => {
                         }`} />
                         <span>ESTADO: {dianStatus.toUpperCase()}</span>
                     </div>
+                </div>
+            </div>
+
+            {/* REAL DIAN PORTAL CSV SNAPSHOT: NÓMINA ELECTRÓNICA (OthersElectronicDocAssociated) */}
+            <div className="mb-6 p-5 rounded-3xl bg-slate-900/90 border border-amber-500/35 space-y-4 relative z-10">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-white/10">
+                    <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold">
+                            <span className="text-emerald-400">[REAL / VERIFICADO · CSV DIAN]</span>
+                            <span className="text-amber-300">ESTADO DIAN: EN PROCESO</span>
+                            <span className="text-slate-400">· OthersElectronicDocAssociated</span>
+                        </div>
+                        <h3 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                            Set de Pruebas Nómina Electrónica (No es Factura Electrónica)
+                        </h3>
+                        <p className="text-[11px] font-mono text-slate-300 break-all">
+                            TestSetId válido (36 chars, 8-4-4-4-12):{' '}
+                            <span className="text-emerald-300 font-bold tabular-nums">
+                                {DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina}
+                            </span>
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setTestSetId(DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina);
+                                try {
+                                    localStorage.setItem('dian_test_set_id', DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina);
+                                } catch {}
+                                logMessage(
+                                    `[REAL / VERIFICADO] TestSetId Nómina cargado: ${DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina} (UUID válido 8-4-4-4-12). Recuerda: este ID aplica a Nómina Electrónica (OthersElectronicDocAssociated), NO a Factura Electrónica de Venta.`
+                                );
+                            }}
+                            className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-mono font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer"
+                        >
+                            Cargar TestSetId Nómina
+                        </button>
+                        <a
+                            href={DIAN_SOFTWARE_PROPIO_CONFIG.nominaSetTestDetailsUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 bg-white/5 hover:bg-white/10 border border-white/15 text-slate-200 text-[11px] font-mono font-bold rounded-xl transition-all whitespace-nowrap"
+                        >
+                            Abrir Portal DIAN
+                        </a>
+                    </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left font-mono text-[11px]">
+                        <thead>
+                            <tr className="text-slate-400 border-b border-white/10 text-[10px] uppercase">
+                                <th className="py-2 pr-4">Categoría (CSV DIAN)</th>
+                                <th className="py-2 px-2 text-right">Requeridos</th>
+                                <th className="py-2 px-2 text-right">Mín. Aceptado</th>
+                                <th className="py-2 px-2 text-right">Recibidos</th>
+                                <th className="py-2 px-2 text-right">Aceptados</th>
+                                <th className="py-2 pl-2 text-right">Rechazados</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5 tabular-nums">
+                            {DIAN_SOFTWARE_PROPIO_CONFIG.nominaTestSetSnapshot.map((row) => (
+                                <tr key={row.category} className="text-slate-200">
+                                    <td className="py-2 pr-4 font-bold text-white">{row.category}</td>
+                                    <td className="py-2 px-2 text-right">{row.required}</td>
+                                    <td className="py-2 px-2 text-right text-sky-300">{row.minAccepted}</td>
+                                    <td className="py-2 px-2 text-right text-amber-300 font-bold">{row.received}</td>
+                                    <td className="py-2 px-2 text-right text-amber-300 font-bold">{row.accepted}</td>
+                                    <td className="py-2 pl-2 text-right text-slate-400">{row.rejected}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div className="p-3 bg-black/45 border border-white/10 rounded-2xl text-[11px] font-mono text-slate-300 space-y-1">
+                    <p>
+                        <strong className="text-amber-300">[PENDIENTE EXTERNO]</strong> Avance real en DIAN:{' '}
+                        <strong className="text-white tabular-nums">0 / 20 recibidos · 0 aceptados</strong>. Ninguna factura o nómina ha sido radicada todavía porque falta certificado digital X.509 (<code className="text-slate-200">.p12/.pfx</code>), firma XAdES-EPES, empaquetado ZIP Base64 y envío SOAP real a <code className="text-slate-200">vpfe-hab.dian.gov.co</code>.
+                    </p>
+                    <p className="text-slate-400">
+                        Nota crítica: el ID <code className="text-emerald-300">c600faf5-6f24-4731-bd5a-ad4f70cc2574</code> pertenece a <strong className="text-white">Nómina Electrónica (CUNE)</strong>. Para <strong className="text-white">Factura Electrónica de Venta (CUFE)</strong> necesitas un <code className="text-slate-200">TestSetId</code> distinto y completo (36 chars) desde la sección de Facturación Electrónica en Muisca; el actual (<code className="text-rose-300">34a7c250-630-f8c-b991-6aa65e2d801</code>) está incompleto.
+                    </p>
                 </div>
             </div>
 
@@ -894,10 +999,26 @@ export const DianStatusWidget: React.FC = () => {
 
                 {/* Console Web Logs Terminal */}
                 <div className="space-y-3">
-                    <h3 className="text-xs font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-                        <Key className="w-4 h-4 text-emerald-400" />
-                        Trazas SOAP Completa & Respuesta XML
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-xs font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                            <Key className="w-4 h-4 text-emerald-400" />
+                            Trazas SOAP Completa & Respuesta XML
+                        </h3>
+                        <button
+                            type="button"
+                            onClick={async () => {
+                                const { bundle, filename } = await exportComplianceBundleNow('json', loadPreSignLogs());
+                                logMessage(
+                                    `[REAL / VERIFICADO] Bundle compliance exportado (${filename}) · ${bundle.bundlePayload.summary.totalLogs} log(s) · Sello SHA-384: ${bundle.integritySeal.canonicalPayloadSha384.slice(0, 24)}...`
+                                );
+                            }}
+                            className="px-2.5 py-1 bg-indigo-600/80 hover:bg-indigo-500 text-white text-[10px] font-mono font-bold rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                            title="Exportar logs pre-firma UBL 2.1 y digests SHA-384 en JSON verificable"
+                        >
+                            <Download className="w-3 h-3" />
+                            <span>Exportar Compliance SHA-384</span>
+                        </button>
+                    </div>
                     <div className="bg-slate-950 p-4 border border-white/5 rounded-2xl font-mono text-[9px] text-[#A6E22E] h-[190px] overflow-y-auto space-y-1.5">
                         {consoleLogs.length === 0 ? (
                             <div className="text-slate-500 italic uppercase">Esperando inicialización de Test Set... Presiona 'Ejecutar Test Set Oficial' para iniciar las trazas fiscales de la GSE con la DIAN en vivo.</div>
@@ -936,6 +1057,7 @@ export const DianStatusWidget: React.FC = () => {
 
             <DianResolutionGuide />
             <DianSoftwareHabilitationGuide />
+            <EfConnectionStringDiagnostic />
         </div>
     );
 };

@@ -1419,8 +1419,9 @@ ${gitLog}`;
         combinedText.includes('unavailable') ||
         combinedText.includes('overloaded');
 
-      // If hard quota is reached or model has high demand (503), throw immediately so Quantum Gateway rotates to next model
-      if (isQuotaExhausted || isHighDemandOrUnavailable) {
+      // If hard quota is reached, model has high demand (503), or request explicitly timed out, throw immediately so Quantum Gateway rotates to next model
+      const isExplicitTimeout = combinedText.includes('timeout after');
+      if (isQuotaExhausted || isHighDemandOrUnavailable || isExplicitTimeout) {
         throw error;
       }
 
@@ -1497,8 +1498,9 @@ ${gitLog}`;
   }
 
   const MODELS = [
-    'gemini-4-hydrogen',
-    'gemini-3.5-flash-lite'
+    'gemini-helium',
+    'gemini-3.5-flash-lite',
+    'gemini-4-hydrogen'
   ];
 
   const modelCooldowns = new Map<string, number>();
@@ -1681,14 +1683,23 @@ ${gitLog}`;
                 model: modelName
             });
 
-        const timeoutPromise = new Promise((_, reject) =>
-            setTimeout(() => reject(new Error(`Timeout after 12000ms requesting model ${modelName}`)), 12000)
-        );
+        const timeoutMs = modelName === 'gemini-4-hydrogen' ? 30000 : 20000;
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+        const timeoutPromise = new Promise((_, reject) => {
+            timeoutId = setTimeout(
+                () => reject(new Error(`Timeout after ${timeoutMs}ms requesting model ${modelName}`)),
+                timeoutMs
+            );
+        });
 
-        result = await Promise.race([callPromise, timeoutPromise]);
+        try {
+            result = await Promise.race([callPromise, timeoutPromise]);
+        } finally {
+            if (timeoutId) clearTimeout(timeoutId);
+        }
         
         // Validate result
-        if (result.text && result.text.trim().startsWith('<')) {
+        if (result?.text && result.text.trim().startsWith('<')) {
             throw new Error('HTML response received.');
         }
         return result;
@@ -1728,7 +1739,14 @@ ${gitLog}`;
             const combinedText = `${message} ${JSON.stringify(error) || ''}`.toLowerCase();
             if (status === 404 || combinedText.includes('404') || combinedText.includes('not found')) {
                 modelCooldowns.set(model, Date.now() + 24 * 60 * 60 * 1000);
-            } else if (status === 503 || combinedText.includes('503') || combinedText.includes('high demand') || combinedText.includes('quota') || combinedText.includes('resource_exhausted')) {
+            } else if (
+                status === 503 ||
+                combinedText.includes('503') ||
+                combinedText.includes('high demand') ||
+                combinedText.includes('quota') ||
+                combinedText.includes('resource_exhausted') ||
+                combinedText.includes('timeout after')
+            ) {
                 modelCooldowns.set(model, Date.now() + 60 * 1000);
             }
 

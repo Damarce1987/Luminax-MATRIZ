@@ -17,6 +17,12 @@ export const DIAN_SOFTWARE_PROPIO_CONFIG = {
     softwareIdNormalized: '955c659c-1a5e-4795-8232-e3d958f293c8',
     pin: '16061',
     testSetIdUserPrompt: '34a7c250-630-f8c-b991-6aa65e2d801',
+    testSetIdNomina: 'c600faf5-6f24-4731-bd5a-ad4f70cc2574',
+    nominaSetTestDetailsUrl: 'https://catalogo-vpfe-hab.dian.gov.co/OthersElectronicDocAssociated/SetTestDetails',
+    nominaTestSetSnapshot: [
+        { category: 'Nomina Electrónica', required: 10, minAccepted: 4, received: 0, accepted: 0, rejected: 0 },
+        { category: 'Nomina Electrónica de Ajuste', required: 10, minAccepted: 4, received: 0, accepted: 0, rejected: 0 }
+    ],
     wsdlHabilitacion: 'https://vpfe-hab.dian.gov.co/WcfDianCustomerServices.svc?wsdl',
     wsdlProduccion: 'https://vpfe.dian.gov.co/WcfDianCustomerServices.svc?wsdl',
     authProviderNit: '800197268'

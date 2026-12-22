@@ -46,6 +46,15 @@ import {
     preSignValidateXml,
     type PreSignValidationApiResult
 } from '../services/dianWebService';
+import {
+    loadPreSignLogs,
+    recordPreSignValidationLog,
+    clearPreSignLogs,
+    exportComplianceBundleNow,
+    verifyComplianceBundleIntegrity,
+    type DianPreSignLogEntry,
+    type DianComplianceBundle
+} from '../services/dianComplianceBundle';
 
 export interface DianElectronicInvoice {
     id: string;
@@ -331,8 +340,16 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
     // Real-time UBL 2.1 Pre-Signing Inspector State
     const [preSignXmlInput, setPreSignXmlInput] = useState<string>('');
     const [preSignResult, setPreSignResult] = useState<PreSignValidationApiResult | null>(null);
+    const [preSignXmlSha384, setPreSignXmlSha384] = useState<string | null>(null);
     const [isValidatingPreSign, setIsValidatingPreSign] = useState<boolean>(false);
     const [preSignError, setPreSignError] = useState<string | null>(null);
+    const [preSignLogs, setPreSignLogs] = useState<DianPreSignLogEntry[]>(() => loadPreSignLogs());
+    const [isExportingBundle, setIsExportingBundle] = useState<boolean>(false);
+    const [lastExportedBundle, setLastExportedBundle] = useState<{
+        bundle: DianComplianceBundle;
+        filename: string;
+        integrityOk: boolean | null;
+    } | null>(null);
 
     // CUFE Calculator Interactive State
     const [calcNumFac, setCalcNumFac] = useState('SEV-1004');
@@ -658,6 +675,14 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
             setPreSignXmlInput(xmlContent);
             setPreSignResult(preSignCheck);
             setPreSignError(null);
+            const logged = await recordPreSignValidationLog({
+                xmlContent,
+                apiResult: preSignCheck,
+                source: 'EMISION_FACTURA_UBL',
+                fallbackDocumentId: invNumber
+            });
+            setPreSignXmlSha384(logged.xmlSha384);
+            setPreSignLogs(loadPreSignLogs());
         } catch (err: any) {
             setPreSignError(err?.message || 'Error consultando validador pre-firma');
         }
@@ -747,11 +772,43 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
         try {
             const res = await preSignValidateXml(xmlToCheck);
             setPreSignResult(res);
+            const logged = await recordPreSignValidationLog({
+                xmlContent: xmlToCheck,
+                apiResult: res,
+                source: 'INSPECTOR_PRE_FIRMA'
+            });
+            setPreSignXmlSha384(logged.xmlSha384);
+            setPreSignLogs(loadPreSignLogs());
         } catch (err: any) {
             setPreSignError(err?.message || 'Error ejecutando validador pre-firma en el servidor.');
         } finally {
             setIsValidatingPreSign(false);
         }
+    };
+
+    const handleOneClickComplianceExport = async (format: 'json' | 'txt' = 'json') => {
+        setIsExportingBundle(true);
+        setPreSignError(null);
+        try {
+            const currentLogs = loadPreSignLogs();
+            const { bundle, filename } = await exportComplianceBundleNow(format, currentLogs);
+            const check = await verifyComplianceBundleIntegrity(bundle);
+            setLastExportedBundle({
+                bundle,
+                filename,
+                integrityOk: check.validSha384 && check.validSha256
+            });
+        } catch (err: any) {
+            setPreSignError(err?.message || 'No se pudo generar el reporte de compliance SHA-384.');
+        } finally {
+            setIsExportingBundle(false);
+        }
+    };
+
+    const handleClearPreSignLogs = () => {
+        clearPreSignLogs();
+        setPreSignLogs([]);
+        setLastExportedBundle(null);
     };
 
     const loadSampleCompleteUblForPreSign = async () => {
@@ -1896,7 +1953,7 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
                         </div>
 
                         <div className="lg:col-span-6 bg-slate-950/80 border border-white/10 rounded-3xl p-6 space-y-4">
-                            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-white/10">
                                 <div>
                                     <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">
                                         Resultado Real POST /api/dian/pre-sign-validate
@@ -1905,23 +1962,39 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
                                         Diagnóstico de Estructura & Namespaces
                                     </h4>
                                 </div>
-                                {preSignResult && (
-                                    <span
-                                        className={`text-xs font-mono font-black uppercase ${
-                                            preSignResult.report.passedStructureAndNamespaces
-                                                ? 'text-emerald-400'
-                                                : 'text-rose-400'
-                                        }`}
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                    {preSignResult && (
+                                        <span
+                                            className={`text-xs font-mono font-black uppercase ${
+                                                preSignResult.report.passedStructureAndNamespaces
+                                                    ? 'text-emerald-400'
+                                                    : 'text-rose-400'
+                                            }`}
+                                        >
+                                            {preSignResult.report.passedStructureAndNamespaces ? 'APROBADO PRE-FIRMA' : 'BLOQUEADO (422)'}
+                                        </span>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => handleOneClickComplianceExport('json')}
+                                        disabled={isExportingBundle}
+                                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[11px] font-bold rounded-xl transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                                        title="Empaqueta logs de pre-firma UBL 2.1 y digests SHA-384 en JSON verificable"
                                     >
-                                        {preSignResult.report.passedStructureAndNamespaces ? 'APROBADO PRE-FIRMA' : 'BLOQUEADO (422)'}
-                                    </span>
-                                )}
+                                        {isExportingBundle ? (
+                                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                        ) : (
+                                            <Download className="w-3.5 h-3.5" />
+                                        )}
+                                        <span>Exportar Bundle SHA-384 ({preSignLogs.length})</span>
+                                    </button>
+                                </div>
                             </div>
 
                             {!preSignResult ? (
-                                <div className="py-16 text-center text-xs font-mono text-slate-500 space-y-2">
+                                <div className="py-12 text-center text-xs font-mono text-slate-500 space-y-2">
                                     <FileCode className="w-8 h-8 mx-auto text-slate-600" />
-                                    <p>Ejecuta una validación para inspeccionar en tiempo real los 15 controles UBL 2.1, digest SHA-256 y estado criptográfico.</p>
+                                    <p>Ejecuta una validación para inspeccionar en tiempo real los 15 controles UBL 2.1, digests SHA-256 / SHA-384 y estado criptográfico.</p>
                                 </div>
                             ) : (
                                 <div className="space-y-4">
@@ -1942,18 +2015,38 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
                                         </div>
                                     </div>
 
-                                    <div className="p-3 bg-black/50 border border-white/10 rounded-xl font-mono text-[10px] space-y-1">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-slate-400">SHA-256 XML (Tiempo Real):</span>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleCopy(preSignResult.xmlSha256, 'presign-sha')}
-                                                className="text-emerald-400 hover:text-emerald-300 font-bold"
-                                            >
-                                                {copiedText === 'presign-sha' ? 'Copiado' : 'Copiar'}
-                                            </button>
+                                    <div className="grid grid-cols-1 gap-2">
+                                        <div className="p-3 bg-black/50 border border-white/10 rounded-xl font-mono text-[10px] space-y-1">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-slate-400">SHA-384 XML (96 hex · Anexo DIAN):</span>
+                                                {preSignXmlSha384 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleCopy(preSignXmlSha384, 'presign-sha384')}
+                                                        className="text-indigo-400 hover:text-indigo-300 font-bold"
+                                                    >
+                                                        {copiedText === 'presign-sha384' ? 'Copiado' : 'Copiar'}
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <p className="text-indigo-200 break-all tabular-nums">
+                                                {preSignXmlSha384 || 'Calculando digest SHA-384...'}
+                                            </p>
                                         </div>
-                                        <p className="text-slate-200 break-all tabular-nums">{preSignResult.xmlSha256}</p>
+
+                                        <div className="p-3 bg-black/50 border border-white/10 rounded-xl font-mono text-[10px] space-y-1">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-slate-400">SHA-256 XML (Tiempo Real):</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleCopy(preSignResult.xmlSha256, 'presign-sha')}
+                                                    className="text-emerald-400 hover:text-emerald-300 font-bold"
+                                                >
+                                                    {copiedText === 'presign-sha' ? 'Copiado' : 'Copiar'}
+                                                </button>
+                                            </div>
+                                            <p className="text-slate-200 break-all tabular-nums">{preSignResult.xmlSha256}</p>
+                                        </div>
                                     </div>
 
                                     <div className="p-3 bg-slate-900 border border-white/10 rounded-xl font-mono text-[10px] space-y-1">
@@ -1997,6 +2090,78 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
                                     </div>
                                 </div>
                             )}
+
+                            {/* Verifiable Compliance Report Bundle Strip */}
+                            <div className="pt-4 border-t border-white/10 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h5 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-1.5">
+                                            <Lock className="w-3.5 h-3.5 text-indigo-400" />
+                                            Bitácora Verificable & Exportación Compliance (SHA-384)
+                                        </h5>
+                                        <p className="text-[10px] font-mono text-slate-400 mt-0.5 tabular-nums">
+                                            {preSignLogs.length} log(s) local(es) · {preSignLogs.filter((l) => l.passedStructureAndNamespaces).length} aprobados · {preSignLogs.filter((l) => !l.passedStructureAndNamespaces).length} bloqueados · Sin claves privadas ni PIN.
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOneClickComplianceExport('txt')}
+                                            disabled={isExportingBundle}
+                                            className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-[10px] font-mono font-bold rounded-lg transition-all flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                                        >
+                                            <FileText className="w-3 h-3" />
+                                            <span>TXT</span>
+                                        </button>
+                                        {preSignLogs.length > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={handleClearPreSignLogs}
+                                                className="px-2.5 py-1.5 bg-white/5 hover:bg-rose-500/15 border border-white/10 text-slate-400 hover:text-rose-300 text-[10px] font-mono font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer"
+                                            >
+                                                Limpiar
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {lastExportedBundle && (
+                                    <div className="p-3 bg-indigo-500/10 border border-indigo-500/30 rounded-xl font-mono text-[10px] space-y-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-indigo-200 font-bold truncate">
+                                                Exportado: {lastExportedBundle.filename}
+                                            </span>
+                                            <span
+                                                className={`font-black shrink-0 ${
+                                                    lastExportedBundle.integrityOk ? 'text-emerald-400' : 'text-amber-300'
+                                                }`}
+                                            >
+                                                {lastExportedBundle.integrityOk ? 'SELLO SHA-384 VERIFICADO' : 'REVISAR SELLO'}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-2 text-slate-300">
+                                            <span className="truncate tabular-nums">
+                                                SHA-384: {lastExportedBundle.bundle.integritySeal.canonicalPayloadSha384}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleCopy(
+                                                        lastExportedBundle.bundle.integritySeal.canonicalPayloadSha384,
+                                                        'bundle-sha384'
+                                                    )
+                                                }
+                                                className="text-indigo-300 hover:text-white font-bold shrink-0"
+                                            >
+                                                {copiedText === 'bundle-sha384' ? 'Copiado' : 'Copiar'}
+                                            </button>
+                                        </div>
+                                        <p className="text-[9px] text-slate-400">
+                                            [REAL / VERIFICADO] Integridad del bundle local confirmada · [PENDIENTE EXTERNO] Firma X.509 (.p12/.pfx) y radicado oficial DIAN.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </motion.div>
                 )}
