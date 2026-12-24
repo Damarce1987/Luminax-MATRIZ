@@ -124,6 +124,47 @@ export const DianStatusWidget: React.FC = () => {
     const [currentStep, setCurrentStep] = useState<number>(-1);
     const [consoleLogs, setConsoleLogs] = useState<string[]>([]);
     const [successRate, setSuccessRate] = useState<number>(0);
+    const [quickSavedNotice, setQuickSavedNotice] = useState<string | null>(null);
+    const [lastTransmission, setLastTransmission] = useState<{
+        testSetId: string;
+        docName: string;
+        stage: 'idle' | 'precheck' | 'transmitting' | 'local-passed' | 'failed';
+        httpCode?: number;
+        updatedAt: string;
+        message: string;
+    } | null>(() => {
+        try {
+            const raw = localStorage.getItem('dian_last_transmission_tracker_v1');
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    });
+
+    const persistTransmissionStatus = (next: {
+        testSetId: string;
+        docName: string;
+        stage: 'idle' | 'precheck' | 'transmitting' | 'local-passed' | 'failed';
+        httpCode?: number;
+        updatedAt: string;
+        message: string;
+    }) => {
+        setLastTransmission(next);
+        try {
+            localStorage.setItem('dian_last_transmission_tracker_v1', JSON.stringify(next));
+        } catch {}
+    };
+
+    const applyTestSetIdQuickConfig = (nextValue: string, notice?: string) => {
+        setTestSetId(nextValue);
+        try {
+            localStorage.setItem('dian_test_set_id', nextValue);
+        } catch {}
+        if (notice) {
+            setQuickSavedNotice(notice);
+            setTimeout(() => setQuickSavedNotice(null), 2600);
+        }
+    };
 
     // Offline Compliance Queue State (LocalStorage backed)
     const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>(() => {
@@ -525,6 +566,14 @@ export const DianStatusWidget: React.FC = () => {
                     fallbackDocumentId: docNum
                 });
 
+                persistTransmissionStatus({
+                    testSetId,
+                    docName: currentDoc.name,
+                    stage: 'transmitting',
+                    updatedAt: new Date().toLocaleTimeString('es-CO'),
+                    message: `Pre-firma local verificada (${preSignRes.latencyMs}ms · SHA-384 ${loggedPreSign.xmlSha384.slice(0, 12)}...).`
+                });
+
                 logMessage(
                     `[REAL / VERIFICADO] Pre-Firma UBL 2.1: SHA-384 ${loggedPreSign.xmlSha384.slice(0, 16)}... · SHA-256 ${preSignRes.xmlSha256.slice(0, 16)}... · ${preSignRes.latencyMs}ms · Estructura ${preSignRes.report.passedStructureAndNamespaces ? 'VÁLIDA' : 'RECHAZADA'}`
                 );
@@ -535,6 +584,14 @@ export const DianStatusWidget: React.FC = () => {
                         status: 'failed',
                         responseCode: 422
                     } : d));
+                    persistTransmissionStatus({
+                        testSetId,
+                        docName: currentDoc.name,
+                        stage: 'failed',
+                        httpCode: 422,
+                        updatedAt: new Date().toLocaleTimeString('es-CO'),
+                        message: preSignRes.report.blockingErrors[0] || 'Bloqueado en Pre-Firma UBL 2.1.'
+                    });
                     setIsRunningTests(false);
                     setDianStatus('Testing');
                     logMessage(`BLOQUEO PRE-FIRMA UBL 2.1 [HTTP 422]: ${preSignRes.report.blockingErrors.join(' | ')}`);
@@ -553,6 +610,15 @@ export const DianStatusWidget: React.FC = () => {
                         cufe: cufeData.cufeHex
                     } : d));
 
+                    persistTransmissionStatus({
+                        testSetId,
+                        docName: currentDoc.name,
+                        stage: 'local-passed',
+                        httpCode: result.responseCode,
+                        updatedAt: new Date().toLocaleTimeString('es-CO'),
+                        message: `Pre-validación local aprobada (HTTP ${result.responseCode}). [PENDIENTE EXTERNO] Firma .p12/.pfx y envío SOAP real a DIAN.`
+                    });
+
                     logMessage(`DIAN WebService Código: ${result.responseCode} (Exitoso)`);
                     logMessage(`CUFE Validado (96 Hex SHA-384): ${cufeData.cufeHex}`);
                     logMessage(`Mensaje DIAN: ${result.message}`);
@@ -566,6 +632,14 @@ export const DianStatusWidget: React.FC = () => {
                         status: 'failed',
                         responseCode: result.responseCode
                     } : d));
+                    persistTransmissionStatus({
+                        testSetId,
+                        docName: currentDoc.name,
+                        stage: 'failed',
+                        httpCode: result.responseCode,
+                        updatedAt: new Date().toLocaleTimeString('es-CO'),
+                        message: result.message || `Error HTTP ${result.responseCode}`
+                    });
                     setIsRunningTests(false);
                     setDianStatus('Testing');
                     logMessage(`ERROR DIAN [WS-${result.responseCode}]: ${result.message}`);
@@ -576,6 +650,14 @@ export const DianStatusWidget: React.FC = () => {
             } catch (err: any) {
                 if (!isMounted) return;
                 setTestSuite(prev => prev.map((d, i) => i === currentStep ? { ...d, status: 'failed', responseCode: 500 } : d));
+                persistTransmissionStatus({
+                    testSetId,
+                    docName: currentDoc.name,
+                    stage: 'failed',
+                    httpCode: 500,
+                    updatedAt: new Date().toLocaleTimeString('es-CO'),
+                    message: err.message || 'Fallo de red en transmisión local.'
+                });
                 setIsRunningTests(false);
                 setDianStatus('Testing');
                 logMessage(`ERROR DE CONEXIÓN CRÍTICO: ${err.message || 'Fallo de red'}. Encolando en Offline Queue.`);
@@ -651,10 +733,10 @@ export const DianStatusWidget: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => {
-                                setTestSetId(DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina);
-                                try {
-                                    localStorage.setItem('dian_test_set_id', DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina);
-                                } catch {}
+                                applyTestSetIdQuickConfig(
+                                    DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina,
+                                    'Guardado TestSetId Nómina (36 chars).'
+                                );
                                 logMessage(
                                     `[REAL / VERIFICADO] TestSetId Nómina cargado: ${DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina} (UUID válido 8-4-4-4-12). Recuerda: este ID aplica a Nómina Electrónica (OthersElectronicDocAssociated), NO a Factura Electrónica de Venta.`
                                 );
@@ -672,6 +754,95 @@ export const DianStatusWidget: React.FC = () => {
                             Abrir Portal DIAN
                         </a>
                     </div>
+                </div>
+
+                {/* Quick-Configuration Field & Live Test Transmission Tracker */}
+                <div className="p-3.5 bg-slate-950/90 border border-white/10 rounded-2xl space-y-3">
+                    <div className="flex flex-col md:flex-row md:items-center gap-2">
+                        <label className="text-[10px] font-mono font-bold text-slate-400 uppercase whitespace-nowrap shrink-0">
+                            Config. Rápida TestSetId:
+                        </label>
+                        <input
+                            type="text"
+                            value={testSetId}
+                            onChange={(e) => applyTestSetIdQuickConfig(e.target.value)}
+                            disabled={isRunningTests}
+                            placeholder={DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina}
+                            className={`flex-1 min-w-0 bg-black/60 border rounded-xl px-3 py-1.5 text-xs font-mono focus:outline-none tabular-nums ${
+                                testSetValidation.isValidCanonical
+                                    ? 'border-emerald-500/45 text-emerald-300'
+                                    : 'border-rose-500/50 text-rose-200'
+                            }`}
+                        />
+                        <button
+                            type="button"
+                            onClick={() =>
+                                applyTestSetIdQuickConfig(
+                                    DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdNomina,
+                                    'Aplicado c600faf5-... (Nómina).'
+                                )
+                            }
+                            disabled={isRunningTests}
+                            className="px-2.5 py-1.5 bg-emerald-600/80 hover:bg-emerald-500 disabled:opacity-40 text-white text-[10px] font-mono font-bold rounded-xl transition-all whitespace-nowrap cursor-pointer"
+                        >
+                            Usar c600faf5
+                        </button>
+                        <span
+                            className={`text-[10px] font-mono font-black uppercase whitespace-nowrap ${
+                                testSetValidation.isValidCanonical ? 'text-emerald-400' : 'text-rose-400'
+                            }`}
+                        >
+                            {testSetValidation.isValidCanonical ? 'UUID OK (36)' : 'UUID INCOMPLETO'}
+                        </span>
+                    </div>
+
+                    {quickSavedNotice && (
+                        <p className="text-[10px] font-mono text-emerald-300">{quickSavedNotice}</p>
+                    )}
+
+                    {/* Live Transmission Status Strip */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[10px] tabular-nums">
+                        <div className="px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-xl flex items-center justify-between">
+                            <span className="text-slate-400">En ejecución</span>
+                            <span className={isRunningTests ? 'text-amber-300 font-black' : 'text-slate-300 font-bold'}>
+                                {isRunningTests ? `${Math.max(1, currentStep + 1)}/${testSuite.length}` : '0'}
+                            </span>
+                        </div>
+                        <div className="px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-xl flex items-center justify-between">
+                            <span className="text-slate-400">Pre-validados</span>
+                            <span className="text-emerald-400 font-bold">
+                                {testSuite.filter((d) => d.status === 'passed').length}/{testSuite.length}
+                            </span>
+                        </div>
+                        <div className="px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-xl flex items-center justify-between">
+                            <span className="text-slate-400">Fallidos</span>
+                            <span className="text-rose-400 font-bold">
+                                {testSuite.filter((d) => d.status === 'failed').length}
+                            </span>
+                        </div>
+                        <div className="px-2.5 py-1.5 bg-white/5 border border-white/10 rounded-xl flex items-center justify-between">
+                            <span className="text-slate-400">DIAN real</span>
+                            <span className="text-amber-300 font-bold">0/20</span>
+                        </div>
+                    </div>
+
+                    {lastTransmission && (
+                        <div className="px-3 py-2 bg-black/50 border border-white/10 rounded-xl font-mono text-[10px] flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-slate-300 truncate">
+                                <strong className="text-white">Último intento ({lastTransmission.updatedAt}):</strong>{' '}
+                                {lastTransmission.docName} — {lastTransmission.message}
+                            </span>
+                            {lastTransmission.httpCode && (
+                                <span
+                                    className={`font-black shrink-0 ${
+                                        lastTransmission.httpCode < 400 ? 'text-emerald-400' : 'text-rose-400'
+                                    }`}
+                                >
+                                    HTTP {lastTransmission.httpCode}
+                                </span>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 <div className="overflow-x-auto">
