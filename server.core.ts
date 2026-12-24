@@ -1378,6 +1378,7 @@ ${gitLog}`;
   const ai = API_KEY ? new GoogleGenAI({ 
     apiKey: API_KEY,
     httpOptions: {
+      timeout: 18000,
       headers: {
         'User-Agent': 'aistudio-build',
       }
@@ -1419,8 +1420,11 @@ ${gitLog}`;
         combinedText.includes('unavailable') ||
         combinedText.includes('overloaded');
 
-      // If hard quota is reached, model has high demand (503), or request explicitly timed out, throw immediately so Quantum Gateway rotates to next model
-      const isExplicitTimeout = combinedText.includes('timeout after');
+      // If hard quota is reached, model has high demand (503), or request explicitly timed out/aborted, throw immediately so Quantum Gateway rotates to next model
+      const isExplicitTimeout =
+        combinedText.includes('timeout after') ||
+        combinedText.includes('aborted') ||
+        combinedText.includes('aborterror');
       if (isQuotaExhausted || isHighDemandOrUnavailable || isExplicitTimeout) {
         throw error;
       }
@@ -1498,9 +1502,9 @@ ${gitLog}`;
   }
 
   const MODELS = [
-    'gemini-helium',
     'gemini-3.5-flash-lite',
-    'gemini-4-hydrogen'
+    'gemini-4-hydrogen',
+    'gemini-helium'
   ];
 
   const modelCooldowns = new Map<string, number>();
@@ -1666,8 +1670,15 @@ ${gitLog}`;
 
   // Resilient Gemini Caller with Multi-Model Rotation Gateway
   async function callGenAI(params: any, isChat = false): Promise<any> {
+    const usesGoogleSearch = Boolean(
+        params?.config?.tools?.some((tool: any) => Boolean(tool?.googleSearch))
+    );
+
     const execute = async (modelName: string) => {
-        let result: any;
+        const timeoutMs = modelName === 'gemini-4-hydrogen' ? 18000 : 12000;
+        const controller = new AbortController();
+        let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
         const callPromise = isChat
             ? (() => {
                 const { lastMessage, history, systemInstruction } = params;
@@ -1675,23 +1686,29 @@ ${gitLog}`;
                 return (ai as any).models.generateContent({
                     model: modelName,
                     contents,
-                    config: systemInstruction ? { systemInstruction } : undefined
+                    config: {
+                        ...(systemInstruction ? { systemInstruction } : {}),
+                        abortSignal: controller.signal
+                    }
                 });
             })()
             : (ai as any).models.generateContent({
                 ...params,
-                model: modelName
+                model: modelName,
+                config: {
+                    ...(params?.config || {}),
+                    abortSignal: controller.signal
+                }
             });
 
-        const timeoutMs = modelName === 'gemini-4-hydrogen' ? 30000 : 20000;
-        let timeoutId: ReturnType<typeof setTimeout> | undefined;
         const timeoutPromise = new Promise((_, reject) => {
-            timeoutId = setTimeout(
-                () => reject(new Error(`Timeout after ${timeoutMs}ms requesting model ${modelName}`)),
-                timeoutMs
-            );
+            timeoutId = setTimeout(() => {
+                controller.abort();
+                reject(new Error(`Timeout after ${timeoutMs}ms requesting model ${modelName}`));
+            }, timeoutMs);
         });
 
+        let result: any;
         try {
             result = await Promise.race([callPromise, timeoutPromise]);
         } finally {
@@ -1714,7 +1731,7 @@ ${gitLog}`;
     let lastError: any = null;
     const now = Date.now();
     for (const model of MODELS) {
-        // Skip models that are currently in temporary cooldown due to 503 high demand or quota limits
+        // Skip models that are currently in temporary cooldown due to 503 high demand, timeouts, or quota limits
         const cooldownUntil = modelCooldowns.get(model) || 0;
         if (now < cooldownUntil) {
             continue;
@@ -1735,31 +1752,43 @@ ${gitLog}`;
             }
             const message = error.message ? error.message.toString() : "";
             
-            // Set cooldown for models with 404 (not found), 503 high demand, or quota issues
+            // Set cooldown for models with 404 (not found), 503 high demand, timeouts, or non-search quota issues
             const combinedText = `${message} ${JSON.stringify(error) || ''}`.toLowerCase();
+            const isSearchQuota = usesGoogleSearch && (
+                status === 429 ||
+                combinedText.includes('quota') ||
+                combinedText.includes('resource_exhausted')
+            );
             if (status === 404 || combinedText.includes('404') || combinedText.includes('not found')) {
                 modelCooldowns.set(model, Date.now() + 24 * 60 * 60 * 1000);
-            } else if (
+            } else if (!isSearchQuota && (
                 status === 503 ||
                 combinedText.includes('503') ||
                 combinedText.includes('high demand') ||
                 combinedText.includes('quota') ||
                 combinedText.includes('resource_exhausted') ||
-                combinedText.includes('timeout after')
-            ) {
-                modelCooldowns.set(model, Date.now() + 60 * 1000);
+                combinedText.includes('timeout after') ||
+                combinedText.includes('aborted')
+            )) {
+                modelCooldowns.set(model, Date.now() + 120 * 1000);
             }
 
             console.warn(`[Quantum Gateway] Model ${model} failed with message: "${message}". Status: ${status}. Active rotation in progress...`);
             await logToQuantumLedger("RESILIENCE_ROTATION", { failedModel: model, reason: message, status });
+            if (isSearchQuota) {
+                // Grounded search quota applies across models on free tier; break immediately to avoid cascading 429s
+                break;
+            }
             continue; // Rotate to next model immediately
         }
     }
 
-    console.error("[Quantum Gateway] All models exhausted in the current cycle. Activating circuit breaker and serving high-fidelity mock fallback.");
-    // Activate circuit breaker for 2 minutes to prevent resource-wasteful tight failure loops
-    circuitBreakerUntil = Date.now() + 2 * 60 * 1000;
-    await logToQuantumLedger("RESILIENCE_CRITICAL_FAILURE", { status: "ALL_MODELS_EXHAUSTED" });
+    console.error("[Quantum Gateway] All models exhausted in the current cycle. Serving high-fidelity mock fallback.");
+    // Only open global circuit breaker for non-search failures so chat/JSON endpoints remain live
+    if (!usesGoogleSearch) {
+        circuitBreakerUntil = Date.now() + 2 * 60 * 1000;
+    }
+    await logToQuantumLedger("RESILIENCE_CRITICAL_FAILURE", { status: usesGoogleSearch ? "SEARCH_QUOTA_EXHAUSTED" : "ALL_MODELS_EXHAUSTED" });
 
     return generateMockResponse(params, isChat);
   }
@@ -2417,15 +2446,17 @@ Asegúrate de que las historias parezcan reales, sean redactadas por analistas b
             contents: history ? [...history, { role: 'user', parts: [{ text: lastMessage }] }] : [{ role: 'user', parts: [{ text: lastMessage }] }],
             config: {
                 tools: [{ googleSearch: {} }],
-            },
-            toolConfig: location ? {
-                retrievalConfig: {
-                    latLng: {
-                        latitude: location.latitude,
-                        longitude: location.longitude
+                ...(location ? {
+                    toolConfig: {
+                        retrievalConfig: {
+                            latLng: {
+                                latitude: location.latitude,
+                                longitude: location.longitude
+                            }
+                        }
                     }
-                }
-            } : undefined
+                } : {})
+            }
       });
 
       const text = result.text;
