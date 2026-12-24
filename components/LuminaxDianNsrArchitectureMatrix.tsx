@@ -252,10 +252,10 @@ export const LuminaxDianNsrArchitectureMatrix: React.FC = () => {
         valDev: devengado,
         valDed: deduccionesTotal,
         valTolNE: devengado - deduccionesTotal,
-        nitEmisor: '901452873',
+        nitEmisor: '1042422227',
         docEmp: nominaDocEmp,
-        clTec: 'dian-cune-technical-pin-2026-lx',
-        tipoAmb: '1' // Producción
+        softwarePin: '', // Ingresar Software-PIN real de Nómina solo en memoria/backend
+        tipoAmb: '2' // Habilitación / Pruebas
       };
 
       const res = await calculateCUNE(params);

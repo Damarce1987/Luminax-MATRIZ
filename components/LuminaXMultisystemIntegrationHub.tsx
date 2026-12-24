@@ -29,15 +29,15 @@ const LuminaXMultisystemIntegrationHub: React.FC = () => {
         { name: 'lumina-deep-tech', description: 'Algorithms and neural layers for Google Earth Engine connections.', status: 'healthy', branch: 'main', commit: 'b12a87d - Calibrate mineralis predictor parameters' }
     ]);
 
-    // Heroku details
+    // Simulated infrastructure metadata ([PLANTILLA / SIMULADO])
     const [herokuStatus, setHerokuStatus] = useState({
-        url: 'luminahub.com',
-        dynos: '2x Professional Dynos (web.1 & worker.1)',
+        url: 'sin-conectar (vista de plantilla)',
+        dynos: '2x Professional Dynos (referencia simulada)',
         region: 'us-east1 (Virginia)',
-        activeConnections: 142,
-        cpuUsage: 14.8,
-        memoryUsage: '342MB / 512MB',
-        lastDeployed: 'May 30, 2026'
+        activeConnections: 0,
+        cpuUsage: 0,
+        memoryUsage: '0MB / 512MB',
+        lastDeployed: 'Pendiente de despliegue real'
     });
 
     // Salesforce Synchronizer
@@ -209,16 +209,8 @@ const LuminaXMultisystemIntegrationHub: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <a 
-                                        href="https://luminahub.com" 
-                                        target="_blank" 
-                                        rel="noopener noreferrer" 
-                                        className="px-3.5 py-2 bg-white/5 hover:bg-white/10 text-slate-300 rounded-xl text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all"
-                                    >
-                                        <ExternalLink className="w-3 h-3" /> Abrir Sitio
-                                    </a>
-                                    <span className="px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[9px] font-bold uppercase tracking-wider rounded-xl font-mono">
-                                        SLA: 100% OK
+                                    <span className="px-3 py-1.5 bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[9px] font-bold uppercase tracking-wider rounded-xl font-mono">
+                                        [PLANTILLA / SIMULADO]
                                     </span>
                                 </div>
                             </div>

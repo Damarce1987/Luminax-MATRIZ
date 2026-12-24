@@ -52,7 +52,8 @@ export interface CUNEParams {
     valTolNE?: number;       // Total Comprobante (Devengado - Deducciones)
     nitEmisor: string;       // NIT del Empleador (sin DV)
     docEmp: string;          // Documento de Identificación del Empleado (sin DV)
-    clTec: string;           // PIN / Clave Técnica DIAN de Nómina
+    softwarePin?: string;    // Software-PIN DIAN de Nómina Electrónica (Res. 000013/2021)
+    clTec?: string;          // Alias heredado (usar softwarePin en Nómina Electrónica)
     tipoAmb: '1' | '2';      // Ambiente: '1' Producción, '2' Habilitación / Pruebas
 }
 
@@ -528,8 +529,8 @@ export const diagnoseCufeAndCredentials = (input: {
 };
 
 /**
- * Concatenates fields for CUNE (Nómina Electrónica) per DIAN Technical Annex:
- * CUNE_Str = NumNE + FecNE + HorNE + ValDev + ValDed + ValTolNE + NitEmisor + DocEmp + ClTec + TipoAmb
+ * Concatenates fields for CUNE (Nómina Electrónica) per DIAN Resolution 000013/2021:
+ * CUNE_Str = NumNE + FecNE + HorNE + ValDev + ValDed + ValTolNE + NitEmisor + DocEmp + SoftwarePIN + TipoAmb
  */
 export const buildCUNEConcatString = (params: CUNEParams): string => {
     const {
@@ -540,6 +541,7 @@ export const buildCUNEConcatString = (params: CUNEParams): string => {
         valDed,
         nitEmisor,
         docEmp,
+        softwarePin,
         clTec,
         tipoAmb,
         valTolNE
@@ -553,6 +555,7 @@ export const buildCUNEConcatString = (params: CUNEParams): string => {
     const cleanHor = ensureColombiaOffset(horNE);
     const cleanNit = nitEmisor.split('-')[0].replace(/[^0-9]/g, '');
     const cleanDoc = docEmp.split('-')[0].replace(/[^0-9]/g, '');
+    const pinOrAlias = (softwarePin ?? clTec ?? '').trim();
 
     return (
         cleanNum +
@@ -563,7 +566,7 @@ export const buildCUNEConcatString = (params: CUNEParams): string => {
         formatVal(calculatedTotal) +
         cleanNit +
         cleanDoc +
-        clTec +
+        pinOrAlias +
         tipoAmb
     );
 };

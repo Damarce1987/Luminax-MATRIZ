@@ -46,7 +46,7 @@ const LuminaDianFiscalDashboard: React.FC = () => {
     // INITIAL STATES
     // ----------------------------------------------------
     const [email, setEmail] = useState('jhoanacabana16@gmail.com');
-    const [siigoNode, setSiigoNode] = useState('https://luminahub.com/api/v1/siigo');
+    const [siigoNode, setSiigoNode] = useState(''); // Configurar únicamente endpoint real autorizado del proveedor tecnológico
     const [isSyncing, setIsSyncing] = useState(false);
     const [certificationLevel, setCertificationLevel] = useState<'high' | 'caution'>('high');
     const [selectedTab, setSelectedTab] = useState<'factura-electronica' | 'invoices' | 'signatures' | 'dian-logs' | 'real-payments' | 'formulario-160' | 'dian-validation' | 'orchestrator-gateway' | 'dian-nsr-matrix'>('factura-electronica');
