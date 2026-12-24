@@ -1953,7 +1953,7 @@ ${gitLog}`;
         name: "JHOANA PAOLA CABANA",
         nit: "1042422227-1",
         matriculaMercantil: "0440-332709",
-        softwareId: "955c659c-1a5e-4795-8232-e3d958f293c8",
+        softwareId: process.env.DIAN_SOFTWARE_ID || "",
         rutCiiu: ["6201", "6202", "7490"],
         taxRegime: "Responsable de IVA - Exento Exportación Art. 481 Literal E",
         resolution: "18764000001234",

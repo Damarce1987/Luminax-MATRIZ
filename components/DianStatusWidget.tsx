@@ -103,20 +103,8 @@ export const DianStatusWidget: React.FC = () => {
             return DIAN_SOFTWARE_PROPIO_CONFIG.softwareIdNormalized;
         }
     });
-    const [softwarePin, setSoftwarePin] = useState<string>(() => {
-        try {
-            return localStorage.getItem('dian_software_pin') || DIAN_SOFTWARE_PROPIO_CONFIG.pin;
-        } catch {
-            return DIAN_SOFTWARE_PROPIO_CONFIG.pin;
-        }
-    });
-    const [clTec, setClTec] = useState<string>(() => {
-        try {
-            return localStorage.getItem('dian_clave_tecnica') || 'fc8eac422eba16e122d5aa92a06548113271638a9d12384a56c4d7e8';
-        } catch {
-            return 'fc8eac422eba16e122d5aa92a06548113271638a9d12384a56c4d7e8';
-        }
-    });
+    const [softwarePin, setSoftwarePin] = useState<string>('');
+    const [clTec, setClTec] = useState<string>('');
     const testSetValidation = validateDianUuid(testSetId);
     const softwareIdValidation = validateDianUuid(softwareId);
     const [isRunningTests, setIsRunningTests] = useState(false);
@@ -128,7 +116,7 @@ export const DianStatusWidget: React.FC = () => {
     const [lastTransmission, setLastTransmission] = useState<{
         testSetId: string;
         docName: string;
-        stage: 'idle' | 'precheck' | 'transmitting' | 'local-passed' | 'failed';
+        stage: 'LOCAL_PREVALIDATED' | 'SENT_TO_DIAN' | 'DIAN_ACCEPTED' | 'DIAN_REJECTED' | 'PRECHECK_RUNNING';
         httpCode?: number;
         updatedAt: string;
         message: string;
@@ -141,10 +129,19 @@ export const DianStatusWidget: React.FC = () => {
         }
     });
 
+    // Purge legacy plaintext credential keys from localStorage on mount
+    useEffect(() => {
+        try {
+            localStorage.removeItem('dian_password');
+            localStorage.removeItem('dian_software_pin');
+            localStorage.removeItem('dian_clave_tecnica');
+        } catch {}
+    }, []);
+
     const persistTransmissionStatus = (next: {
         testSetId: string;
         docName: string;
-        stage: 'idle' | 'precheck' | 'transmitting' | 'local-passed' | 'failed';
+        stage: 'LOCAL_PREVALIDATED' | 'SENT_TO_DIAN' | 'DIAN_ACCEPTED' | 'DIAN_REJECTED' | 'PRECHECK_RUNNING';
         httpCode?: number;
         updatedAt: string;
         message: string;
@@ -256,20 +253,24 @@ export const DianStatusWidget: React.FC = () => {
     };
 
     const handleEnqueueOfflineItem = async (docName: string, type: string, code: string) => {
-        const docNum = `${code}-${Date.now().toString().slice(-4)}`;
-        const { xmlContent } = await buildCompleteUblXmlForDoc(docNum, type);
-        const newItem: OfflineQueueItem = {
-            id: `off-${Date.now()}`,
-            documentName: docName,
-            documentType: type,
-            code,
-            payloadXml: xmlContent,
-            createdAt: new Date().toLocaleTimeString(),
-            attempts: 0,
-            status: 'Queued'
-        };
-        setOfflineQueue(prev => [newItem, ...prev]);
-        logMessage(`OFFLINE QUEUE: Documento "${docName}" encolado con CUFE SHA-384 válido en localStorage para sincronización posterior.`);
+        try {
+            const docNum = `${code}-${Date.now().toString().slice(-4)}`;
+            const { xmlContent } = await buildCompleteUblXmlForDoc(docNum, type);
+            const newItem: OfflineQueueItem = {
+                id: `off-${Date.now()}`,
+                documentName: docName,
+                documentType: type,
+                code,
+                payloadXml: xmlContent,
+                createdAt: new Date().toLocaleTimeString(),
+                attempts: 0,
+                status: 'Queued'
+            };
+            setOfflineQueue(prev => [newItem, ...prev]);
+            logMessage(`OFFLINE QUEUE: Documento "${docName}" encolado con CUFE SHA-384 válido en localStorage para pre-validación posterior.`);
+        } catch (err: any) {
+            logMessage(`BLOQUEADO OFFLINE QUEUE: ${err?.message || 'Completa SoftwareID UUID válido y PIN antes de generar XML.'}`);
+        }
     };
 
     const handleRemoveOfflineItem = (id: string) => {
@@ -327,13 +328,13 @@ export const DianStatusWidget: React.FC = () => {
         setIsSyncingQueue(false);
     };
 
-    // Saved credentials in Local Storage for DIAN Scraping & Syncing
+    // Ephemeral session-only credentials (never persisted to localStorage)
     const [dianNit, setDianNit] = useState<string>(() => localStorage.getItem('dian_nit') || '1042422227-1');
-    const [dianUsername, setDianUsername] = useState<string>(() => localStorage.getItem('dian_username') || 'jhoanacabana16@gmail.com');
-    const [dianPassword, setDianPassword] = useState<string>(() => localStorage.getItem('dian_password') || 'LuminaXSecureMuisca2026!');
-    const [dianCertificate, setDianCertificate] = useState<string>(() => localStorage.getItem('dian_certificate') || 'GSE-RSA-4096-SHA256');
+    const [dianUsername, setDianUsername] = useState<string>(() => localStorage.getItem('dian_username') || '');
+    const [dianPassword, setDianPassword] = useState<string>('');
+    const [dianCertificate, setDianCertificate] = useState<string>(() => localStorage.getItem('dian_certificate') || '');
     const [showPassword, setShowPassword] = useState<boolean>(false);
-    const [isCredentialsSaved, setIsCredentialsSaved] = useState<boolean>(true);
+    const [isCredentialsSaved, setIsCredentialsSaved] = useState<boolean>(false);
 
     // Automated Scraping / Sync Simulation Engine States
     const [isSyncing, setIsSyncing] = useState(false);
@@ -358,10 +359,11 @@ export const DianStatusWidget: React.FC = () => {
         e.preventDefault();
         localStorage.setItem('dian_nit', dianNit);
         localStorage.setItem('dian_username', dianUsername);
-        localStorage.setItem('dian_password', dianPassword);
         localStorage.setItem('dian_certificate', dianCertificate);
+        // Never persist dianPassword to localStorage
+        localStorage.removeItem('dian_password');
         setIsCredentialsSaved(true);
-        logMessage("DIAN SECURE: Credenciales de la Dra. Jhoana Paola Cabana guardadas localmente y aseguradas con enclaves Synapse.");
+        logMessage("SEGURIDAD LOCAL: NIT y usuario guardados como preferencia. La contraseña NO se guarda en localStorage ni existe enclave criptográfico en el navegador.");
     };
 
     const runAutomatedScrapingSync = async () => {
@@ -374,75 +376,43 @@ export const DianStatusWidget: React.FC = () => {
 
         const addSyncLog = (msg: string) => {
             setSyncLogs(prev => [...prev, `[${new Date().toLocaleTimeString()}] ${msg}`]);
-            logMessage(`DIAN SCRAPE: ${msg}`);
+            logMessage(`[PLANTILLA / SIMULADO] ${msg}`);
         };
 
-        addSyncLog("Iniciando servicio de scraping automatizado en el portal DIAN MUISCA...");
+        addSyncLog("SIMULACIÓN LOCAL: Este flujo NO se conecta al portal DIAN MUISCA ni ejecuta scraping real.");
 
-        // Paso 1: Validar credenciales
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        const currentNit = localStorage.getItem('dian_nit') || dianNit;
-        const currentPass = localStorage.getItem('dian_password') || dianPassword;
-        
-        if (!currentNit || !currentPass) {
-            setSyncError("Error de autenticación: Credenciales vacías o inválidas.");
-            setIsSyncing(false);
-            addSyncLog("ERROR: Credenciales incompletas en el enclave local.");
-            return;
-        }
-
-        setSyncProgress(15);
-        setSyncStep(1);
-        addSyncLog(`Estableciendo túnel cifrado TLS 1.3 con portal.dian.gov.co...`);
-
-        // Paso 2: Handshake / Conexión
-        await new Promise(resolve => setTimeout(resolve, 1200));
-        if (forceError) {
-            setSyncError("Error de Red (DIAN_ERR_CONN_TIMEOUT): El portal tributario de la DIAN está experimentando alta latencia o se encuentra fuera de servicio debido a saturación en el WebService Muisca. Reintente en unos momentos.");
-            setIsSyncing(false);
-            addSyncLog("ERROR DE CONEXIÓN: Falló la comunicación con el portal tributario. Servidor no responde.");
-            return;
-        }
-        
-        setSyncProgress(40);
+        await new Promise(resolve => setTimeout(resolve, 600));
+        setSyncProgress(35);
         setSyncStep(2);
-        addSyncLog(`Enviando token de firma digital GSE y NIT ${currentNit} para autenticación de dos factores...`);
 
-        // Paso 3: Autenticación Muisca
-        await new Promise(resolve => setTimeout(resolve, 1200));
-        setSyncProgress(65);
-        setSyncStep(3);
-        addSyncLog(`Sesión autenticada en MUISCA. Iniciando descarga de dominios dinámicos y parsing de HTML seguro...`);
+        if (forceError) {
+            setSyncError("[PLANTILLA / SIMULADO] Error de red simulado en la prueba local.");
+            setIsSyncing(false);
+            addSyncLog("Error simulado activado por el usuario.");
+            return;
+        }
 
-        // Paso 4: Scraping y análisis de obligaciones
-        await new Promise(resolve => setTimeout(resolve, 1200));
-        setSyncProgress(85);
-        setSyncStep(4);
-        addSyncLog(`Extrayendo datos fiscales de 'Dra. Jhoana Paola Cabana Herrera'. Analizando Obligación 05 (Régimen Común) y Resolución de Facturación activa...`);
-
-        // Paso 5: Finalizar y guardar reporte
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await new Promise(resolve => setTimeout(resolve, 600));
         setSyncProgress(100);
         setSyncStep(5);
-        
+
         const reportDate = new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' });
-        const freshData = {
+        const simulatedSnapshot = {
             lastSync: reportDate,
-            status: 'Al Día (Saneado)',
-            nit: currentNit,
-            regimen: 'Régimen Común - CIIU 6201 / 6202 / 7490',
-            obligationStatus: '0 Obligaciones de cobro pendientes. Cumplimiento de reporte 2026 completado.',
+            status: '[PLANTILLA / SIMULADO] No verificado en MUISCA',
+            nit: dianNit || 'SIN-NIT',
+            regimen: 'Referencia local CIIU 6201 / 6202 / 7490 (sin consulta real)',
+            obligationStatus: '[PENDIENTE EXTERNO] Consulta directa en portal.dian.gov.co no implementada desde el navegador.',
             resolutions: [
-                'RES-2026-99120 (SaaS Premium Modular - Activa)',
-                'RES-2025-44109 (Consultoría Científica BioLLM - Cerrada)'
+                'Sin resoluciones verificadas externamente en esta sesión.'
             ]
         };
 
-        setScrapedData(freshData);
-        localStorage.setItem('dian_scraped_data', JSON.stringify(freshData));
-        
+        setScrapedData(simulatedSnapshot);
+        localStorage.setItem('dian_scraped_data', JSON.stringify(simulatedSnapshot));
+
         setIsSyncing(false);
-        addSyncLog("[PRE-VALIDACIÓN LOCAL] Estructura fiscal revisada en entorno local. [PENDIENTE EXTERNO]: Confirmación directa con portal DIAN / MUISCA requiere certificado .p12/.pfx.");
+        addSyncLog("[PENDIENTE EXTERNO] Para confirmar obligaciones y resoluciones reales, consulta directamente el portal oficial DIAN MUISCA.");
     };
 
     const logMessage = (msg: string, details?: any) => {
@@ -454,23 +424,47 @@ export const DianStatusWidget: React.FC = () => {
 
     const runDIANTestSuite = () => {
         if (isRunningTests) return;
-        
-        setIsRunningTests(true);
-        setCurrentStep(0);
-        setConsoleLogs([]);
-        setSuccessRate(0);
-
-        setTestSuite(prev => prev.map(d => ({ ...d, status: 'pending', responseCode: undefined, cufe: undefined })));
 
         const tsDiag = validateDianUuid(testSetId);
         const swDiag = validateDianUuid(softwareId);
-        logMessage(`DIAN: Conectando con WSDL Habilitación ${DIAN_SOFTWARE_PROPIO_CONFIG.wsdlHabilitacion}...`);
-        logMessage(`DIAN: SoftwareID Propio: ${swDiag.normalizedUuid || softwareId} (PIN ${softwarePin}) | Matrícula ${DIAN_SOFTWARE_PROPIO_CONFIG.matriculaMercantil}`);
-        logMessage(`DIAN: TestSetID: ${testSetId} -> ${tsDiag.diagnosis}`);
-        if (!tsDiag.isValidCanonical) {
-            logMessage(`ADVERTENCIA DIAN UUID: El TestSetId no tiene formato UUID estándar 8-4-4-4-12 (${tsDiag.segmentLengths.join('-')}). En el portal real vpfe-hab.dian.gov.co causará rechazo hasta pegar los 36 caracteres completos.`);
+        const cleanPin = softwarePin.trim();
+        const cleanClTec = clTec.trim();
+
+        setConsoleLogs([]);
+        if (!swDiag.isValidCanonical || !tsDiag.isValidCanonical || !cleanPin || !cleanClTec) {
+            setSuccessRate(0);
+            setIsRunningTests(false);
+            if (!swDiag.isValidCanonical) {
+                logMessage(`ERROR BLOQUEO: SoftwareID inválido (${swDiag.diagnosis}). Ingresa el UUID canónico 8-4-4-4-12 oficial de DIAN.`);
+            }
+            if (!tsDiag.isValidCanonical) {
+                logMessage(`ERROR BLOQUEO: TestSetID inválido (${tsDiag.diagnosis}). Ingresa el UUID completo (36 chars) de DIAN.`);
+            }
+            if (!cleanPin) {
+                logMessage('ERROR BLOQUEO: SoftwarePIN vacío. Ingresa el PIN en memoria (no se almacena en localStorage).');
+            }
+            if (!cleanClTec) {
+                logMessage('ERROR BLOQUEO: Clave Técnica (ClTec) vacía. Ingresa la ClTec del rango DIAN en memoria.');
+            }
+            persistTransmissionStatus({
+                testSetId,
+                docName: 'Validación previa bloqueada',
+                stage: 'DIAN_REJECTED',
+                httpCode: 400,
+                updatedAt: new Date().toLocaleTimeString('es-CO'),
+                message: 'Bloqueado: SoftwareID/TestSetID no válidos o PIN/ClTec vacíos.'
+            });
+            return;
         }
-        logMessage("DIAN: Autenticando certificado asimétrico GSE (RSA-4096 / GSE-774-COL)...");
+
+        setIsRunningTests(true);
+        setCurrentStep(0);
+        setSuccessRate(0);
+        setTestSuite(prev => prev.map(d => ({ ...d, status: 'pending', responseCode: undefined, cufe: undefined })));
+
+        logMessage(`[LOCAL_PREVALIDATED] Iniciando pre-validación UBL 2.1 local (NO envía SOAP real a ${DIAN_SOFTWARE_PROPIO_CONFIG.wsdlHabilitacion}).`);
+        logMessage(`DIAN SoftwareID validado: ${swDiag.normalizedUuid} | PIN: [REDACTADO] | Matrícula ${DIAN_SOFTWARE_PROPIO_CONFIG.matriculaMercantil}`);
+        logMessage(`DIAN TestSetID validado: ${tsDiag.normalizedUuid} (UUID canónico 8-4-4-4-12).`);
     };
 
     useEffect(() => {
@@ -553,7 +547,7 @@ export const DianStatusWidget: React.FC = () => {
 </Invoice>`;
 
                 logMessage(`[Cálculo CUFE Algorítmico] Cadena UBL 2.1 (Amb=2, -05:00): "${cufeData.rawString.substring(0, 68)}..."`, params);
-                logMessage(`[SoftwareSecurityCode] SHA-384(${sscData.normalizedSoftwareId} + ${softwarePin} + ${docNum}): ${sscData.securityCodeHex.slice(0, 32)}...`);
+                logMessage(`[SoftwareSecurityCode] SHA-384(${sscData.normalizedSoftwareId} + [PIN REDACTADO] + ${docNum}): ${sscData.securityCodeHex.slice(0, 32)}...`);
                 logMessage(`[CUFE SHA-384 Real Calculado] ${cufeData.cufeHex}`);
 
                 const preSignRes = await preSignValidateXml(xmlContent);
@@ -569,7 +563,7 @@ export const DianStatusWidget: React.FC = () => {
                 persistTransmissionStatus({
                     testSetId,
                     docName: currentDoc.name,
-                    stage: 'transmitting',
+                    stage: 'PRECHECK_RUNNING',
                     updatedAt: new Date().toLocaleTimeString('es-CO'),
                     message: `Pre-firma local verificada (${preSignRes.latencyMs}ms · SHA-384 ${loggedPreSign.xmlSha384.slice(0, 12)}...).`
                 });
@@ -587,7 +581,7 @@ export const DianStatusWidget: React.FC = () => {
                     persistTransmissionStatus({
                         testSetId,
                         docName: currentDoc.name,
-                        stage: 'failed',
+                        stage: 'DIAN_REJECTED',
                         httpCode: 422,
                         updatedAt: new Date().toLocaleTimeString('es-CO'),
                         message: preSignRes.report.blockingErrors[0] || 'Bloqueado en Pre-Firma UBL 2.1.'
@@ -613,15 +607,15 @@ export const DianStatusWidget: React.FC = () => {
                     persistTransmissionStatus({
                         testSetId,
                         docName: currentDoc.name,
-                        stage: 'local-passed',
+                        stage: 'LOCAL_PREVALIDATED',
                         httpCode: result.responseCode,
                         updatedAt: new Date().toLocaleTimeString('es-CO'),
-                        message: `Pre-validación local aprobada (HTTP ${result.responseCode}). [PENDIENTE EXTERNO] Firma .p12/.pfx y envío SOAP real a DIAN.`
+                        message: `Estado: LOCAL_PREVALIDATED (HTTP ${result.responseCode}). [PENDIENTE EXTERNO] Firma .p12/.pfx y envío SOAP real a DIAN.`
                     });
 
-                    logMessage(`DIAN WebService Código: ${result.responseCode} (Exitoso)`);
+                    logMessage(`DIAN Pre-Validación Local Código: ${result.responseCode} [LOCAL_PREVALIDATED]`);
                     logMessage(`CUFE Validado (96 Hex SHA-384): ${cufeData.cufeHex}`);
-                    logMessage(`Mensaje DIAN: ${result.message}`);
+                    logMessage(`Mensaje: ${result.message}`);
                     
                     setTimeout(() => {
                         if (isMounted) setCurrentStep(prev => prev + 1);
@@ -635,16 +629,15 @@ export const DianStatusWidget: React.FC = () => {
                     persistTransmissionStatus({
                         testSetId,
                         docName: currentDoc.name,
-                        stage: 'failed',
+                        stage: 'DIAN_REJECTED',
                         httpCode: result.responseCode,
                         updatedAt: new Date().toLocaleTimeString('es-CO'),
                         message: result.message || `Error HTTP ${result.responseCode}`
                     });
                     setIsRunningTests(false);
                     setDianStatus('Testing');
-                    logMessage(`ERROR DIAN [WS-${result.responseCode}]: ${result.message}`);
+                    logMessage(`ERROR [WS-${result.responseCode}]: ${result.message}`);
                     
-                    // Automatically enqueue to offline compliance queue upon transmission failure
                     handleEnqueueOfflineItem(currentDoc.name, currentDoc.type, currentDoc.code);
                 }
             } catch (err: any) {
@@ -653,17 +646,14 @@ export const DianStatusWidget: React.FC = () => {
                 persistTransmissionStatus({
                     testSetId,
                     docName: currentDoc.name,
-                    stage: 'failed',
+                    stage: 'DIAN_REJECTED',
                     httpCode: 500,
                     updatedAt: new Date().toLocaleTimeString('es-CO'),
                     message: err.message || 'Fallo de red en transmisión local.'
                 });
                 setIsRunningTests(false);
                 setDianStatus('Testing');
-                logMessage(`ERROR DE CONEXIÓN CRÍTICO: ${err.message || 'Fallo de red'}. Encolando en Offline Queue.`);
-                
-                // Enqueue to offline compliance queue on network failure
-                handleEnqueueOfflineItem(currentDoc.name, currentDoc.type, currentDoc.code);
+                logMessage(`ERROR CRÍTICO: ${err.message || 'Fallo de red'}.`);
             }
         };
 
@@ -1011,7 +1001,7 @@ export const DianStatusWidget: React.FC = () => {
                         <div className="mt-3 space-y-2.5">
                             <div>
                                 <label className="text-[9px] font-mono text-slate-400 uppercase block mb-1">
-                                    SoftwareID (UUID 8-4-4-4-12) &amp; PIN {softwarePin}
+                                    SoftwareID (UUID 8-4-4-4-12) &amp; PIN (solo memoria)
                                 </label>
                                 <div className="flex gap-1.5">
                                     <input
@@ -1021,18 +1011,16 @@ export const DianStatusWidget: React.FC = () => {
                                             setSoftwareId(e.target.value);
                                             try { localStorage.setItem('dian_software_id', e.target.value); } catch {}
                                         }}
-                                        placeholder="SoftwareID UUID"
+                                        placeholder="SoftwareID UUID (36 chars)"
                                         className="flex-1 bg-slate-950 border border-white/10 rounded-xl px-2.5 py-1.5 text-[11px] text-emerald-300 font-mono focus:outline-none focus:border-emerald-500/40"
                                         disabled={isRunningTests}
                                     />
                                     <input
-                                        type="text"
+                                        type="password"
                                         value={softwarePin}
-                                        onChange={(e) => {
-                                            setSoftwarePin(e.target.value);
-                                            try { localStorage.setItem('dian_software_pin', e.target.value); } catch {}
-                                        }}
+                                        onChange={(e) => setSoftwarePin(e.target.value)}
                                         placeholder="PIN"
+                                        autoComplete="off"
                                         className="w-20 bg-slate-950 border border-white/10 rounded-xl px-2.5 py-1.5 text-[11px] text-purple-300 font-mono text-center focus:outline-none focus:border-purple-500/40"
                                         disabled={isRunningTests}
                                     />
@@ -1065,15 +1053,13 @@ export const DianStatusWidget: React.FC = () => {
                                 )}
                             </div>
                             <div>
-                                <label className="text-[9px] font-mono text-slate-400 uppercase block mb-1">Clave Técnica (ClTec del Rango DIAN)</label>
+                                <label className="text-[9px] font-mono text-slate-400 uppercase block mb-1">Clave Técnica (ClTec del Rango DIAN · solo memoria)</label>
                                 <input
-                                    type="text"
+                                    type="password"
                                     value={clTec}
-                                    onChange={(e) => {
-                                        setClTec(e.target.value);
-                                        try { localStorage.setItem('dian_clave_tecnica', e.target.value); } catch {}
-                                    }}
-                                    placeholder="64 chars hex del Rango Numeración"
+                                    onChange={(e) => setClTec(e.target.value)}
+                                    placeholder="Pega la ClTec oficial (no se guarda en navegador)"
+                                    autoComplete="off"
                                     className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-1.5 text-[11px] text-slate-200 font-mono focus:outline-none focus:border-indigo-500/40"
                                     disabled={isRunningTests}
                                 />

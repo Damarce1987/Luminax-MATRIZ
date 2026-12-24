@@ -3688,7 +3688,7 @@ const LuminaofsolNexusGlobal: React.FC = () => {
                                                                         className="mt-0.5 accent-purple-500"
                                                                     />
                                                                     <div className="text-[10.5px] font-mono">
-                                                                        <strong className="text-white block">Verificar Firma Digital y PIN 16061</strong>
+                                                                        <strong className="text-white block">Verificar Firma Digital y PIN privado</strong>
                                                                         <span className="text-slate-400 text-[9.5px]">Asegurar que la firma digital de la Dra. Jhoana está vinculada únicamente para fines de presentación legal y facturación del token.</span>
                                                                     </div>
                                                                 </label>
@@ -4748,13 +4748,13 @@ const LuminaofsolNexusGlobal: React.FC = () => {
 
                                                     <div className="p-3 bg-black/40 rounded-xl border border-white/5 space-y-2">
                                                         <span className="text-[8px] text-slate-500 uppercase font-bold block">Proyecto DIAN ID (SoftwareID 8-4-4-4-12):</span>
-                                                        <span className="text-emerald-400 font-bold block select-all">955c659c-1a5e-4795-8232-e3d958f293c8</span>
+                                                        <span className="text-emerald-400 font-bold block">[CONFIGURAR EN ENTORNO / DIAN]</span>
                                                         <span className="text-[9px] text-slate-400 block">Matrícula Mercantil: 0440-332709</span>
                                                     </div>
 
                                                     <div className="p-3 bg-black/40 rounded-xl border border-white/5 space-y-2">
                                                         <span className="text-[8px] text-slate-500 uppercase font-bold block">PIN de Seguridad DIAN:</span>
-                                                        <span className="text-purple-400 font-bold block select-all">16061</span>
+                                                        <span className="text-amber-300 font-bold block">[REDACTADO — NO PUBLICAR]</span>
                                                     </div>
 
                                                     <div className="p-3 bg-black/40 rounded-xl border border-white/5 space-y-2">
@@ -4836,8 +4836,8 @@ const LuminaofsolNexusGlobal: React.FC = () => {
                                                             <div className="flex items-start gap-2">
                                                                 <span className="text-emerald-500 font-bold">✔</span>
                                                                 <div>
-                                                                    <strong className="text-white">Integración de Facturación Electrónica DIAN (Habilitada):</strong>
-                                                                    <p className="text-[10px] text-slate-400 mt-0.5">Establecida mediante soap-request sobre el WSDL oficial. ID del Software propio, PIN 16061 y tokens DIAN debidamente encriptados.</p>
+                                                                    <strong className="text-white">Integración de Facturación Electrónica DIAN ([PENDIENTE EXTERNO]):</strong>
+                                                                    <p className="text-[10px] text-slate-400 mt-0.5">Pre-validación local UBL 2.1 disponible. El envío SOAP oficial requiere certificado digital .p12/.pfx y variables privadas del servidor (nunca publicadas en el cliente).</p>
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -4876,7 +4876,7 @@ const LuminaofsolNexusGlobal: React.FC = () => {
                                                 </div>
                                                 <button
                                                     onClick={() => {
-                                                        const content = `CERTIFICADO SOBERANO DE SECRETO INDUSTRIAL\n==========================================\n\nFecha de Auditoría: 2026-06-27\nPropietario Legal: Dra. Jhoana Paola Cabana Herrera\nNIT: 1042422227-1 | Matrícula Mercantil: 0440-332709\nEmail de GitHub: jcabanaherrera@gmail.com\nRevisión ID: reviss.1042422227\nDIAN Software ID: 955c659c-1a5e-4795-8232-e3d958f293c8\nDIAN PIN: 16061\nWSDL: https://vpfe-hab.dian.gov.co/WcfDianCustomerServices.svc?wsdl\n\nESTADO: ACTIVO NO VENDIBLE - PROCESO DE PROTECCIÓN DE LA RECETA ÚNICA\n==========================================\nEste documento certifica que el núcleo inmaterial, el repositorio core y las patentes de Luminaofsol son inalienables, intransferibles y están protegidos contra venta comercial.`;
+                                                        const content = `CERTIFICADO SOBERANO DE SECRETO INDUSTRIAL\n==========================================\n\nFecha de Auditoría: 2026-06-27\nPropietario Legal: Dra. Jhoana Paola Cabana Herrera\nNIT: 1042422227-1 | Matrícula Mercantil: 0440-332709\nEmail de GitHub: jcabanaherrera@gmail.com\nRevisión ID: reviss.1042422227\nDIAN Software ID: [REDACTADO — GESTIONAR EN DIAN]\nDIAN PIN: [REDACTADO — GESTIONAR EN DIAN]\nWSDL: https://vpfe-hab.dian.gov.co/WcfDianCustomerServices.svc?wsdl\n\nESTADO: ACTIVO NO VENDIBLE - PROCESO DE PROTECCIÓN DE LA RECETA ÚNICA\n==========================================\nEste documento certifica que el núcleo inmaterial, el repositorio core y las patentes de Luminaofsol son inalienables, intransferibles y están protegidos contra venta comercial.`;
                                                         const blob = new Blob([content], { type: 'text/plain' });
                                                         const url = URL.createObjectURL(blob);
                                                         const link = document.createElement('a');

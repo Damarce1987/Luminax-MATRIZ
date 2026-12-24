@@ -28,7 +28,7 @@ const DianSoftwareHabilitationGuide: React.FC = () => {
                         <CheckCircle className="w-3.5 h-3.5" /> 2. Transmisión del Protocolo de Homologación Fiscal
                     </h4>
                     <div className="text-[10px] text-slate-400 font-mono leading-relaxed space-y-1">
-                        <p>1. SoftwareID (UUID 8-4-4-4-12) + PIN (ej. 16061) generan &lt;sts:SoftwareSecurityCode&gt; = SHA-384(SoftwareID + PIN + NumFac).</p>
+                        <p>1. SoftwareID (UUID 8-4-4-4-12) + PIN (5 dígitos privados) generan &lt;sts:SoftwareSecurityCode&gt; = SHA-384(SoftwareID + PIN + NumFac).</p>
                         <p>2. CUFE = SHA-384(NumFac + FecFac + HorFac(-05:00) + ... + ClTec + TipoAmb). En Set de Pruebas TipoAmb = "2" y ClTec es la Clave Técnica del rango (NO el PIN).</p>
                         <p>3. TestSetID (UUID 8-4-4-4-12 completo de 36 chars) se envía al método SOAP SendTestSetAsync en vpfe-hab.dian.gov.co.</p>
                         <p>4. Firma XML UBL 2.1 XAdES-EPES con certificado GSE RSA-SHA256/384.</p>

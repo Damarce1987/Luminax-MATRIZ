@@ -12,11 +12,11 @@ export const DIAN_SOFTWARE_PROPIO_CONFIG = {
     dv: '1',
     fullNit: '1042422227-1',
     matriculaMercantil: '0440-332709',
-    softwareIdSavedRaw: '955c659c-1a5e-4795-8232-e3d958-f293c8',
-    softwareIdUserPrompt: '955c659e-1a5e-795-8232-e3d958-f293c8',
-    softwareIdNormalized: '955c659c-1a5e-4795-8232-e3d958f293c8',
-    pin: '16061',
-    testSetIdUserPrompt: '34a7c250-630-f8c-b991-6aa65e2d801',
+    softwareIdSavedRaw: '',
+    softwareIdUserPrompt: '',
+    softwareIdNormalized: '',
+    pin: '',
+    testSetIdUserPrompt: '',
     testSetIdNomina: 'c600faf5-6f24-4731-bd5a-ad4f70cc2574',
     nominaSetTestDetailsUrl: 'https://catalogo-vpfe-hab.dian.gov.co/OthersElectronicDocAssociated/SetTestDetails',
     nominaTestSetSnapshot: [
@@ -278,11 +278,20 @@ export const calculateSoftwareSecurityCode = async (
     securityCodeHex: string;
 }> => {
     const uuidValidation = validateDianUuid(softwareId);
-    const effectiveId = (
-        uuidValidation.normalizedUuid || uuidValidation.raw
-    ).toLowerCase();
+    if (!uuidValidation.isValidCanonical) {
+        throw new Error(
+            `BLOQUEADO: SoftwareID inválido (${uuidValidation.diagnosis}). Se exige UUID canónico 8-4-4-4-12 (36 caracteres) para calcular SoftwareSecurityCode.`
+        );
+    }
     const cleanPin = (pin || '').replace(/\s+/g, '');
     const cleanNumFac = (numFac || '').replace(/\s+/g, '');
+    if (!cleanPin) {
+        throw new Error('BLOQUEADO: SoftwarePIN vacío. Ingresa el PIN oficial de DIAN en memoria para calcular SoftwareSecurityCode.');
+    }
+    if (!cleanNumFac) {
+        throw new Error('BLOQUEADO: Número de documento (NumFac) vacío.');
+    }
+    const effectiveId = uuidValidation.normalizedUuid.toLowerCase();
     const rawString = `${effectiveId}${cleanPin}${cleanNumFac}`;
     const securityCodeHex = await generateSHA384(rawString);
 
@@ -345,7 +354,7 @@ export const diagnoseCufeAndCredentials = (input: {
             severity: 'error',
             title: 'SoftwareID incompleto o corrupto (no cumple UUID 8-4-4-4-12)',
             detail: swVal.diagnosis,
-            fix: 'Copia el SoftwareID completo desde DIAN Habilitación -> Participantes -> Facturador -> Software Propio (por ejemplo 955c659c-1a5e-4795-8232-e3d958f293c8).'
+            fix: 'Copia el SoftwareID completo (UUID 8-4-4-4-12 de 36 caracteres) desde DIAN Habilitación -> Participantes -> Facturador -> Software Propio.'
         });
     }
 
@@ -358,7 +367,7 @@ export const diagnoseCufeAndCredentials = (input: {
             severity: 'error',
             title: 'PIN inválido (deben ser 5 dígitos numéricos)',
             detail: `Valor actual "${cleanPin}" no cumple con 5 dígitos numéricos.`,
-            fix: 'Ingresa el PIN exacto de 5 dígitos configurado al asociar tu Software Propio (ej. 16061).'
+            fix: 'Ingresa el PIN exacto de 5 dígitos configurado al asociar tu Software Propio en DIAN.'
         });
     } else {
         issues.push({
@@ -416,7 +425,7 @@ export const diagnoseCufeAndCredentials = (input: {
             field: 'Clave Técnica (ClTec)',
             severity: 'error',
             title: 'Error crítico: estás usando el PIN, SoftwareID o TestSetId como Clave Técnica',
-            detail: 'La fórmula del CUFE NO lleva el PIN (16061) ni el TestSetId (34a7c250...). Exige la Clave Técnica del Rango de Numeración.',
+            detail: 'La fórmula del CUFE NO lleva el PIN ni el TestSetId. Exige la Clave Técnica del Rango de Numeración.',
             fix: 'Consulta la Clave Técnica en el detalle del Rango de Numeración asignado en Habilitación/Producción DIAN.'
         });
     } else if (!/^[0-9a-fA-F]{64}$/.test(cleanClTec)) {

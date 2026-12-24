@@ -131,21 +131,15 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
         prefix: 'SEV',
         rangeFrom: '1',
         rangeTo: '5000',
-        techKey: 'fc8eac422eba16e122d5aa92a06548113271638a9d12384a56c4d7e8',
+        techKey: '',
         certProvider: 'GSE (Gestión de Seguridad Electrónica S.A.)',
-        certSerial: 'GSE-COL-1042422227-LX',
-        certStatus: 'Válido y Operativo en Bóveda KMS',
+        certSerial: 'PENDIENTE-CARGA-EXTERNA',
+        certStatus: '[PENDIENTE EXTERNO] Requiere certificado .p12/.pfx real',
         environment: '2 (Set de Pruebas / Habilitación VPFE) · 1 (Producción)'
     };
 
     const [emissionTipoAmb, setEmissionTipoAmb] = useState<'2' | '1'>('2');
-    const [emissionClTec, setEmissionClTec] = useState<string>(() => {
-        try {
-            return localStorage.getItem('dian_clave_tecnica') || 'fc8eac422eba16e122d5aa92a06548113271638a9d12384a56c4d7e8';
-        } catch {
-            return 'fc8eac422eba16e122d5aa92a06548113271638a9d12384a56c4d7e8';
-        }
-    });
+    const [emissionClTec, setEmissionClTec] = useState<string>('');
 
     // Pre-loaded realistic invoices
     const [invoices, setInvoices] = useState<DianElectronicInvoice[]>([
@@ -361,10 +355,10 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
     const [calcValImp3, setCalcValImp3] = useState('0.00');
     const [calcNitOfe, setCalcNitOfe] = useState('1042422227');
     const [calcDocAdq, setCalcDocAdq] = useState('9842103');
-    const [calcClaveTecnica, setCalcClaveTecnica] = useState('fc8eac422eba16e122d5aa92a06548113271638a9d12384a56c4d7e8');
+    const [calcClaveTecnica, setCalcClaveTecnica] = useState('');
     const [calcTipoAmb, setCalcTipoAmb] = useState<'2' | '1'>('2');
-    const [calcSoftwareId, setCalcSoftwareId] = useState<string>(DIAN_SOFTWARE_PROPIO_CONFIG.softwareIdNormalized);
-    const [calcPin, setCalcPin] = useState<string>(DIAN_SOFTWARE_PROPIO_CONFIG.pin);
+    const [calcSoftwareId, setCalcSoftwareId] = useState<string>('');
+    const [calcPin, setCalcPin] = useState<string>('');
     const [calculatedCufe, setCalculatedCufe] = useState<string>('');
     const [rawConcatString, setRawConcatString] = useState<string>('');
     const [calculatedSsc, setCalculatedSsc] = useState<string>('');
@@ -466,15 +460,17 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
                 tipoAmb: calcTipoAmb
             });
 
-            const [hash, ssc] = await Promise.all([
-                generateSHA384(raw),
-                calculateSoftwareSecurityCode(calcSoftwareId, calcPin, calcNumFac)
-            ]);
-
+            const hash = await generateSHA384(raw);
             setRawConcatString(raw);
             setCalculatedCufe(hash);
-            setCalculatedSsc(ssc.securityCodeHex);
-            setRawSscString(ssc.rawString);
+            try {
+                const ssc = await calculateSoftwareSecurityCode(calcSoftwareId, calcPin, calcNumFac);
+                setCalculatedSsc(ssc.securityCodeHex);
+                setRawSscString(ssc.rawString);
+            } catch {
+                setCalculatedSsc('');
+                setRawSscString('');
+            }
         };
         computeLiveCufe();
     }, [calcNumFac, calcFecFac, calcHorFac, calcValFac, calcValImp1, calcValImp2, calcValImp3, calcNitOfe, calcDocAdq, calcClaveTecnica, calcTipoAmb, calcSoftwareId, calcPin]);
@@ -495,27 +491,33 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
         const cleanCustomerDoc = clientDocNumber.replace(/\s+/g, '');
 
         setTransmissionStep('1/6: Calculando SoftwareSecurityCode y CUFE SHA-384...');
-        const [{ rawString, cufeHex: generatedCufe }, sscResult] = await Promise.all([
-            calculateCUFE({
-                numFac: invNumber,
-                fecFac: issueDate,
-                horFac: issueTime,
-                valFac: subtotalCOP,
-                valImp1: ivaAmountCOP,
-                valImp2: 0,
-                valImp3: 0,
-                valTot: totalCOP,
-                nitOfe: issuerProfile.nit,
-                nitAdq: cleanCustomerDoc,
-                clTec: emissionClTec,
-                tipoAmb: emissionTipoAmb
-            }),
-            calculateSoftwareSecurityCode(
-                issuerProfile.softwareId,
-                issuerProfile.softwarePin,
+        const { rawString, cufeHex: generatedCufe } = await calculateCUFE({
+            numFac: invNumber,
+            fecFac: issueDate,
+            horFac: issueTime,
+            valFac: subtotalCOP,
+            valImp1: ivaAmountCOP,
+            valImp2: 0,
+            valImp3: 0,
+            valTot: totalCOP,
+            nitOfe: issuerProfile.nit,
+            nitAdq: cleanCustomerDoc,
+            clTec: emissionClTec,
+            tipoAmb: emissionTipoAmb
+        });
+        let sscResult: { normalizedSoftwareId: string; securityCodeHex: string; rawString: string };
+        try {
+            sscResult = await calculateSoftwareSecurityCode(
+                calcSoftwareId || issuerProfile.softwareId,
+                calcPin || issuerProfile.softwarePin,
                 invNumber
-            )
-        ]);
+            );
+        } catch (err: any) {
+            setPreSignError(err?.message || 'Ingresa un SoftwareID UUID canónico (36 chars) y PIN antes de generar XML.');
+            setIsTransmitting(false);
+            setTransmissionStep(null);
+            return;
+        }
 
         const qrBaseHost =
             emissionTipoAmb === '2' ? 'catalogo-vpfe-hab.dian.gov.co' : 'catalogo-vpfe.dian.gov.co';
@@ -815,23 +817,31 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
         const numFac = `SEV-${invoices.length + 1010}`;
         const issueDate = new Date().toISOString().split('T')[0];
         const issueTime = '12:00:00-05:00';
-        const [{ cufeHex }, ssc] = await Promise.all([
-            calculateCUFE({
-                numFac,
-                fecFac: issueDate,
-                horFac: issueTime,
-                valFac: 10000000,
-                valImp1: 0,
-                valImp2: 0,
-                valImp3: 0,
-                valTot: 10000000,
-                nitOfe: issuerProfile.nit,
-                nitAdq: '844000122',
-                clTec: emissionClTec,
-                tipoAmb: emissionTipoAmb
-            }),
-            calculateSoftwareSecurityCode(issuerProfile.softwareId, issuerProfile.softwarePin, numFac)
-        ]);
+        const { cufeHex } = await calculateCUFE({
+            numFac,
+            fecFac: issueDate,
+            horFac: issueTime,
+            valFac: 10000000,
+            valImp1: 0,
+            valImp2: 0,
+            valImp3: 0,
+            valTot: 10000000,
+            nitOfe: issuerProfile.nit,
+            nitAdq: '844000122',
+            clTec: emissionClTec,
+            tipoAmb: emissionTipoAmb
+        });
+        let ssc: { normalizedSoftwareId: string; securityCodeHex: string };
+        try {
+            ssc = await calculateSoftwareSecurityCode(
+                calcSoftwareId || issuerProfile.softwareId,
+                calcPin || issuerProfile.softwarePin,
+                numFac
+            );
+        } catch (err: any) {
+            setPreSignError(err?.message || 'Configura primero un SoftwareID UUID canónico y PIN en la pestaña Calculadora CUFE.');
+            return;
+        }
         const sampleXml = `<?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
   xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
@@ -1742,7 +1752,7 @@ export const LuminaDianElectronicInvoicing: React.FC = () => {
                             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                                 <div className="lg:col-span-2">
                                     <label className="block text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
-                                        Clave Técnica DIAN ClTec (Del Rango Numeración — NO confundir con PIN 16061)
+                                        Clave Técnica DIAN ClTec (Del Rango Numeración — NO confundir con el PIN privado)
                                     </label>
                                     <input
                                         type="text"

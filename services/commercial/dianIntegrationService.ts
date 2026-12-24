@@ -14,13 +14,14 @@ export async function processStripePaymentData(stripeEvent: any): Promise<void> 
   const totalAmount = Number(invoice.amount_due || 0) / 100;
   const tipoAmb: '1' | '2' =
     process.env.DIAN_ENV === '1' ? '1' : '2';
-  const clTec =
-    process.env.DIAN_CLAVE_TECNICA ||
-    'fc8eac422eba16e122d5aa92a06548113271638a9d12384a56c4d7e8';
-  const softwareId =
-    process.env.DIAN_SOFTWARE_ID ||
-    DIAN_SOFTWARE_PROPIO_CONFIG.softwareIdNormalized;
-  const pin = process.env.DIAN_SOFTWARE_PIN || DIAN_SOFTWARE_PROPIO_CONFIG.pin;
+  const clTec = process.env.DIAN_CLAVE_TECNICA || '';
+  const softwareId = process.env.DIAN_SOFTWARE_ID || '';
+  const pin = process.env.DIAN_SOFTWARE_PIN || '';
+  if (!clTec || !softwareId || !pin) {
+    throw new Error(
+      'DIAN no configurado: define DIAN_SOFTWARE_ID, DIAN_SOFTWARE_PIN y DIAN_CLAVE_TECNICA en variables de entorno del servidor.'
+    );
+  }
 
   const { cufeHex } = await calculateCUFE({
     numFac: invoiceNumber,

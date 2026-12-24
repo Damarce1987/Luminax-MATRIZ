@@ -66,7 +66,7 @@ const ENTITY_PROFILE = {
     'Responsable de IVA · Exportación de Servicios Tecnológicos Exenta (Art. 481 Literal E del E.T.)',
   resolutionNumber: '18764000001234',
   resolutionRange: 'Prefijo SEV · Del 1 al 5000 (Vigencia 2026-01-15 a 2028-01-15)',
-  defaultTestTechKey: 'fc8eac422eba16e122d5aa92a06548113271638a9d12384a56c4d7e8',
+  defaultTestTechKey: '',
   certProvider:
     'GSE (Gestión de Seguridad Electrónica S.A.) · Serial GSE-COL-1042422227-LX'
 };
@@ -193,30 +193,22 @@ export const LuminaDianSpecificReportsAndCfe: React.FC = () => {
       return DIAN_SOFTWARE_PROPIO_CONFIG.softwareIdNormalized;
     }
   });
-  const [pinInput, setPinInput] = useState<string>(() => {
-    try {
-      return localStorage.getItem('dian_software_pin') || DIAN_SOFTWARE_PROPIO_CONFIG.pin;
-    } catch {
-      return DIAN_SOFTWARE_PROPIO_CONFIG.pin;
-    }
-  });
+  const [pinInput, setPinInput] = useState<string>('');
   const [testSetIdInput, setTestSetIdInput] = useState<string>(() => {
     try {
-      return (
-        localStorage.getItem('dian_test_set_id') ||
-        DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdUserPrompt
-      );
+      return localStorage.getItem('dian_test_set_id') || '';
     } catch {
-      return DIAN_SOFTWARE_PROPIO_CONFIG.testSetIdUserPrompt;
+      return '';
     }
   });
-  const [clTecInput, setClTecInput] = useState<string>(() => {
+  const [clTecInput, setClTecInput] = useState<string>('');
+
+  useEffect(() => {
     try {
-      return localStorage.getItem('dian_clave_tecnica') || ENTITY_PROFILE.defaultTestTechKey;
-    } catch {
-      return ENTITY_PROFILE.defaultTestTechKey;
-    }
-  });
+      localStorage.removeItem('dian_software_pin');
+      localStorage.removeItem('dian_clave_tecnica');
+    } catch {}
+  }, []);
   const [tipoAmb, setTipoAmb] = useState<'2' | '1'>('2');
 
   const [computedCfe, setComputedCfe] = useState<string>('');
@@ -270,16 +262,19 @@ export const LuminaDianSpecificReportsAndCfe: React.FC = () => {
     };
 
     const rawConcat = buildCUFEConcatString(params);
-    const [sha384Hash, sscResult] = await Promise.all([
-      generateSHA384(rawConcat),
-      calculateSoftwareSecurityCode(softwareIdInput, pinInput, doc.docNumber)
-    ]);
-
+    const sha384Hash = await generateSHA384(rawConcat);
     setConcatString(rawConcat);
     setComputedCfe(sha384Hash);
-    setSoftwareSecurityCode(sscResult.securityCodeHex);
-    setSoftwareSecurityRaw(sscResult.rawString);
     setIsConfirmed(sha384Hash.length === 96);
+
+    try {
+      const sscResult = await calculateSoftwareSecurityCode(softwareIdInput, pinInput, doc.docNumber);
+      setSoftwareSecurityCode(sscResult.securityCodeHex);
+      setSoftwareSecurityRaw(sscResult.rawString);
+    } catch {
+      setSoftwareSecurityCode('');
+      setSoftwareSecurityRaw('');
+    }
     setIsCalculating(false);
   };
 
@@ -289,17 +284,19 @@ export const LuminaDianSpecificReportsAndCfe: React.FC = () => {
 
   const handleSaveCredentialsLocally = () => {
     try {
-      const normalizedSw = swUuidValidation.normalizedUuid || softwareIdInput.trim();
-      const normalizedTs = tsUuidValidation.normalizedUuid || testSetIdInput.trim();
-      localStorage.setItem('dian_software_id', normalizedSw);
-      localStorage.setItem('dian_software_pin', pinInput.trim());
-      localStorage.setItem('dian_test_set_id', normalizedTs);
-      localStorage.setItem('dian_clave_tecnica', clTecInput.trim());
-      if (swUuidValidation.canAutoNormalize && !swUuidValidation.isValidCanonical) {
-        setSoftwareIdInput(swUuidValidation.normalizedUuid);
+      if (!swUuidValidation.isValidCanonical) {
+        setReportNotice('BLOQUEADO: SoftwareID no es un UUID canónico 8-4-4-4-12 (36 caracteres).');
+        return;
       }
+      localStorage.setItem('dian_software_id', swUuidValidation.normalizedUuid);
+      if (tsUuidValidation.isValidCanonical) {
+        localStorage.setItem('dian_test_set_id', tsUuidValidation.normalizedUuid);
+      }
+      // Never persist PIN or ClTec to localStorage
+      localStorage.removeItem('dian_software_pin');
+      localStorage.removeItem('dian_clave_tecnica');
       setReportNotice(
-        'Credenciales DIAN (SoftwareID, PIN, TestSetId y Clave Técnica) guardadas y sincronizadas.'
+        'SoftwareID y TestSetId guardados. PIN y Clave Técnica permanecen solo en memoria (no se guardan en el navegador).'
       );
       setTimeout(() => setReportNotice(null), 4000);
     } catch {
@@ -381,7 +378,7 @@ export const LuminaDianSpecificReportsAndCfe: React.FC = () => {
             Diagnóstico Software Propio DIAN, Set de Pruebas y Motor CUFE SHA-384
           </h2>
           <p className="text-sm text-slate-400 leading-relaxed">
-            Auditoría directa de las dos credenciales DIAN (SoftwareID + PIN 16061 vs. TestSetId), separación criptográfica entre <code className="text-slate-200">SoftwareSecurityCode</code> y <code className="text-slate-200">CUFE</code>, y generación de reportes tributarios.
+            Auditoría directa de las dos credenciales DIAN (SoftwareID + PIN privado vs. TestSetId), separación criptográfica entre <code className="text-slate-200">SoftwareSecurityCode</code> y <code className="text-slate-200">CUFE</code>, y generación de reportes tributarios.
           </p>
         </div>
 
@@ -446,17 +443,17 @@ export const LuminaDianSpecificReportsAndCfe: React.FC = () => {
           <div className="p-4 rounded-xl bg-[#070B14] border border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-mono font-bold text-amber-400 uppercase">
-                1) Software Propio ID + PIN 16061
+                1) Software Propio ID + PIN (privado)
               </span>
-              <span className="font-mono text-emerald-400 font-semibold">
-                AGARRADA (solo texto en Nexus) · Ahora cableada
+              <span className="font-mono text-amber-300 font-semibold">
+                Cargar desde DIAN (solo memoria)
               </span>
             </div>
             <p className="text-slate-300 leading-relaxed">
-              Estaba guardada únicamente como texto informativo en <span className="font-mono text-white">LuminaofsolNexusGlobal</span> como <code className="text-emerald-300">955c659c-1a5e-4795-8232-e3d958-f293c8</code> + PIN <code className="text-white">16061</code>.
+              El <strong className="text-white">SoftwareID</strong> y el <strong className="text-white">PIN</strong> oficial no se almacenan en el código fuente ni en <code className="text-slate-200">localStorage</code>.
             </p>
             <p className="text-slate-400 leading-relaxed">
-              Error detectado: tenía un guion de más (<code className="text-rose-300">e3d958-f293c8</code>) formando 6 bloques en vez de 5, y en tu mensaje faltó el <code className="text-rose-300">4</code> de <code className="text-emerald-300">4795</code> (<code className="text-rose-300">795</code>) y cambió <code className="text-emerald-300">c</code> por <code className="text-rose-300">e</code>. UUID corregido 8-4-4-4-12: <span className="font-mono text-emerald-400 select-all">955c659c-1a5e-4795-8232-e3d958f293c8</span>.
+              Cópialos directamente desde DIAN Habilitación → Configurar modos de operación; el validador exige un UUID canónico 8-4-4-4-12 (36 caracteres) y bloquea el cálculo si es inválido.
             </p>
           </div>
 
