@@ -43,10 +43,25 @@ interface LogAnalysisResult {
     riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 }
 
+const normalizeSafeHref = (raw: string): string => {
+    const trimmed = (raw || '').trim();
+    if (!trimmed) return '#';
+    const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+            return parsed.toString();
+        }
+        return '#';
+    } catch {
+        return '#';
+    }
+};
+
 const LuminaxProjectMirrorAuditHub: React.FC = () => {
-    // API secrets & connection state
-    const [vercelToken, setVercelToken] = useState<string>(() => localStorage.getItem('lum_vercel_token') || '');
-    const [githubToken, setGithubToken] = useState<string>(() => localStorage.getItem('lum_github_token') || '');
+    // API secrets & connection state (RAM-only: never persisted to localStorage or disk)
+    const [vercelToken, setVercelToken] = useState<string>('');
+    const [githubToken, setGithubToken] = useState<string>('');
     const [isConnected, setIsConnected] = useState<boolean>(false);
     const [isDemoMode, setIsDemoMode] = useState<boolean>(true);
     const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -69,11 +84,13 @@ const LuminaxProjectMirrorAuditHub: React.FC = () => {
     // Filter controls
     const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('ALL');
 
-    // Save configuration securely
+    // Keep tokens exclusively in session memory (never persist to localStorage)
     const handleSaveCredentials = (e: React.FormEvent) => {
         e.preventDefault();
-        localStorage.setItem('lum_vercel_token', vercelToken);
-        localStorage.setItem('lum_github_token', githubToken);
+        try {
+            localStorage.removeItem('lum_vercel_token');
+            localStorage.removeItem('lum_github_token');
+        } catch {}
         
         if (vercelToken || githubToken) {
             setIsDemoMode(false);
@@ -89,8 +106,10 @@ const LuminaxProjectMirrorAuditHub: React.FC = () => {
     const handleDisconnect = () => {
         setVercelToken('');
         setGithubToken('');
-        localStorage.removeItem('lum_vercel_token');
-        localStorage.removeItem('lum_github_token');
+        try {
+            localStorage.removeItem('lum_vercel_token');
+            localStorage.removeItem('lum_github_token');
+        } catch {}
         setIsConnected(false);
         setIsDemoMode(true);
         loadDemoData();
@@ -339,14 +358,12 @@ Error: Next.js build failed locally in pipeline.`);
     };
 
     useEffect(() => {
-        // Initialize with default token checking
-        if (vercelToken || githubToken) {
-            setIsDemoMode(false);
-            setIsConnected(true);
-            fetchRealData();
-        } else {
-            loadDemoData();
-        }
+        // Purge any legacy tokens persisted by older versions (Habeas Data / RAM-only policy)
+        try {
+            localStorage.removeItem('lum_vercel_token');
+            localStorage.removeItem('lum_github_token');
+        } catch {}
+        loadDemoData();
     }, []);
 
     // Color mapper helpers
@@ -433,8 +450,7 @@ Error: Next.js build failed locally in pipeline.`);
                             <h4 className="text-xs font-bold text-white uppercase tracking-wider">Protocolo Espejo Efímero (Privacidad del Yo)</h4>
                         </div>
                         <p className="text-[11px] text-slate-400 leading-relaxed">
-                            Procesa y visualiza tus ramas, estados y finanzas directamente en el navegador. 
-                            Tus claves no se persisten en bases de datos externas de terceros. Conecta tu cuenta real o continúa usando el Sandbox simulado.
+                            Los tokens ingresados se mantienen exclusivamente en memoria RAM durante la pestaña actual (no se guardan en <code className="text-slate-300">localStorage</code> ni en disco). Conecta tu cuenta temporalmente o continúa usando el Sandbox simulado.
                         </p>
                     </div>
 
@@ -589,7 +605,7 @@ Error: Next.js build failed locally in pipeline.`);
 
                                         <div className="flex items-center gap-2">
                                             <a 
-                                                href={`https://${selectedProject.domain}`}
+                                                href={normalizeSafeHref(selectedProject.domain)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="bg-white/5 hover:bg-white/10 text-white border border-white/15 rounded-xl px-4 py-2 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all"

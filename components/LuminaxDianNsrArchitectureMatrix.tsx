@@ -187,7 +187,7 @@ export const LuminaxDianNsrArchitectureMatrix: React.FC = () => {
       status: 'SYNCED',
       tps: '650 Req/s',
       latency: '142 ms (DIAN SLA)',
-      description: 'Cliente SOAP de alta resiliencia para el envío sincrónico y asincrónico a los servidores de producción y pruebas de la DIAN en srv-dian.gov.co.',
+      description: 'Cliente SOAP de alta resiliencia para el envío sincrónico y asincrónico a los servidores oficiales de pruebas (vpfe-hab.dian.gov.co) y producción (vpfe.dian.gov.co) de la DIAN [PENDIENTE EXTERNO: requiere certificado .p12/.pfx real].',
       components: [
         'Operación: SendNominaSync (Nómina Individual y de Ajuste)',
         'Operación: SendBillSync (Documentos Soporte y Facturas)',

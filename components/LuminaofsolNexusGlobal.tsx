@@ -4760,7 +4760,7 @@ const LuminaofsolNexusGlobal: React.FC = () => {
                                                     <div className="p-3 bg-black/40 rounded-xl border border-white/5 space-y-2">
                                                         <span className="text-[8px] text-slate-500 uppercase font-bold block">Servicio WSDL DIAN Habilitación:</span>
                                                         <span className="text-slate-300 block select-all break-all text-[9.5px]">
-                                                            https://vpfe-hab.dian.gov.co/wcfDIANcustomerservices.svc?wsdl
+                                                            https://vpfe-hab.dian.gov.co/WcfDianCustomerServices.svc?wsdl
                                                         </span>
                                                     </div>
                                                 </div>
@@ -4777,7 +4777,7 @@ const LuminaofsolNexusGlobal: React.FC = () => {
                                                 </p>
                                                 <div className="pt-2 border-t border-white/5">
                                                     <a 
-                                                        href="https://vpfe-hab.dian.gov.co/wcfDIANcustomerservices.svc?wsdl" 
+                                                        href="https://vpfe-hab.dian.gov.co/WcfDianCustomerServices.svc?wsdl" 
                                                         target="_blank" 
                                                         rel="noopener noreferrer"
                                                         className="w-full py-2.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded-xl text-[10px] font-mono font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border border-emerald-500/20"
@@ -5126,10 +5126,10 @@ const LuminaofsolNexusGlobal: React.FC = () => {
                                                                 <strong className="text-white">2. Almacenamiento Seguro:</strong> Almacenar el archivo en formato <code className="text-white bg-white/5 px-1 rounded">.p12</code> o <code className="text-white bg-white/5 px-1 rounded">.pfx</code> en tu backend seguro (el cual contiene tu llave privada y el certificado público).
                                                             </div>
                                                             <div>
-                                                                <strong className="text-white">3. Firma del XML DIAN:</strong> Cada vez que emites una factura, tu backend carga este archivo, calcula el hash SHA-256 del documento XML de la factura, y lo firma usando la llave privada.
+                                                                <strong className="text-white">3. Firma del XML DIAN:</strong> Cada vez que emites una factura, tu backend carga este archivo, calcula el hash SHA-384 (Anexo Técnico 1.9 DIAN) del documento XML de la factura, y lo firma usando la llave privada (XAdES-EPES / rsa-sha384).
                                                             </div>
                                                             <div>
-                                                                <strong className="text-white">4. Transmisión al Web Service:</strong> El XML firmado se envía al web service de la DIAN (`https://vpfe-hab.dian.gov.co/wcfDIANcustomerservices.svc?wsdl`). Los oráculos de la DIAN validan el XML usando tu llave pública adjunta para autorizar la transacción fiscal al instante.
+                                                                <strong className="text-white">4. Transmisión al Web Service:</strong> El XML firmado se envía al web service de la DIAN (`https://vpfe-hab.dian.gov.co/WcfDianCustomerServices.svc?wsdl`). La DIAN valida el XML usando tu certificado público adjunto para emitir o rechazar la respuesta oficial.
                                                             </div>
                                                         </div>
                                                     </div>

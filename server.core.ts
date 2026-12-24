@@ -143,37 +143,41 @@ async function startServer() {
     res.json(status);
   });
 
-  // API Luminax Shadow Protocol: Telemetría y Gestión de Huella Cero
+  // API Luminax Shadow Protocol: Vista de demostración (sin tmpfs ni WireGuard real)
   app.get("/api/shadow/telemetry", (req, res) => {
     res.json({
-      status: "SYNCHRONIZED",
-      protocol: "Luminax Shadow Protocol v1.4",
-      tagline: "Encrypted real-time geolocation and synchronization system for ethical surveillance operations",
+      truthStatus: "PLANTILLA_SIMULADA",
+      realZeroDiskPersistenceEnforced: false,
+      notice: "[PLANTILLA / SIMULADO] Telemetría de demostración; este servidor Express/Node.js no implementa tmpfs ni túneles WireGuard ni borrado forense de disco.",
+      status: "SIMULATED",
+      protocol: "Luminax Shadow Protocol v1.4 (Diseño Conceptual)",
       temporalSync: {
-        driftMs: 0.24,
-        atomicClockStatus: "LOCKED",
-        peerLatencyAvgMs: 14.2
+        driftMs: null,
+        atomicClockStatus: "UNVERIFIED_EXTERNAL",
+        peerLatencyAvgMs: null
       },
       ephemeralMemory: {
-        footprintBytes: 0,
-        storageEngine: "tmpfs (RAM-resident)",
-        zeroFootprintGuaranteed: true
+        footprintBytes: null,
+        storageEngine: "Standard Node.js heap (non-enclave)",
+        zeroFootprintGuaranteed: false
       },
       stealthRelay: {
-        transport: "Go gRPC v1.62 over WireGuard",
-        packetPadding: "512 Bytes Aligned",
-        activeNodes: 4
+        transport: "No implementado en este repositorio",
+        packetPadding: "N/A",
+        activeNodes: 0
       }
     });
   });
 
   app.post("/api/shadow/purge", (req, res) => {
     res.json({
+      truthStatus: "PLANTILLA_SIMULADA",
+      realDiskZeroizationExecuted: false,
       success: true,
-      protocol: "Mirror Protocol Purge",
+      protocol: "Mirror Protocol Purge (Simulación)",
       purgedAt: new Date().toISOString(),
-      memoryWipedBytes: "All ephemeral tmpfs buffers zeroized",
-      forensicTrace: "0 Bytes retained"
+      memoryWipedBytes: "No ejecutado a nivel de hardware/SO (solo confirmación simulada)",
+      forensicTrace: "No verificable desde Express"
     });
   });
 

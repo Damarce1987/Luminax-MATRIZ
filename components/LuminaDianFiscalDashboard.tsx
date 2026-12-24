@@ -442,12 +442,11 @@ const LuminaDianFiscalDashboard: React.FC = () => {
     const [dragging, setDragging] = useState(false);
     const [uploadedCertName, setUploadedCertName] = useState<string | null>(null);
 
-    // Sync state simulation for entire platform
+    // Sync state simulation for entire platform ([PLANTILLA / SIMULADO])
     const [syncLog, setSyncLog] = useState<string[]>([
-        '[14:42:01] Iniciando socket handshaking con luminahub.com...',
-        '[14:42:02] Enlace de pasarela Siigo establecido.',
-        '[14:42:03] Sesión activa para jhoanacabana16@gmail.com validada.',
-        '[14:42:05] Certificado GSE cargado en memoria de hardware seguro Cloud KMS.'
+        '[PLANTILLA / SIMULADO] Modo demostración local activo (sin conexión real a Siigo ni DIAN).',
+        '[PENDIENTE EXTERNO] Requiere certificado X.509 (.p12/.pfx) y envío SOAP real a vpfe-hab.dian.gov.co.',
+        '[HABEAS DATA] Sesión mostrada localmente; no almacenar credenciales privadas en el navegador.'
     ]);
 
     // ----------------------------------------------------
@@ -455,15 +454,15 @@ const LuminaDianFiscalDashboard: React.FC = () => {
     // ----------------------------------------------------
     const handleSyncSiigo = async () => {
         setIsSyncing(true);
-        setSyncLog(prev => [`[${new Date().toLocaleTimeString()}] Sincronizando endpoints Siigo de Heroku.`, ...prev]);
+        setSyncLog(prev => [`[${new Date().toLocaleTimeString()}] [PLANTILLA / SIMULADO] Ejecutando conciliación local de demostración...`, ...prev]);
         
         await new Promise(resolve => setTimeout(resolve, 1500));
         
         setInvoices(prev => prev.map(inv => inv.id === '3' ? { ...inv, synchronized: true } : inv));
         setIsSyncing(false);
         setSyncLog(prev => [
-            `[${new Date().toLocaleTimeString()}] Sincronización exitosa. 3 facturas conciliadas con Siigo.`,
-            `[${new Date().toLocaleTimeString()}] Validada consistencia tributaria DIAN Colombia.`,
+            `[${new Date().toLocaleTimeString()}] [PLANTILLA / SIMULADO] 3 borradores conciliados en memoria local (no transmitido a Siigo real).`,
+            `[${new Date().toLocaleTimeString()}] [PENDIENTE EXTERNO] Verificación tributaria real requiere acuse oficial DIAN.`,
             ...prev
         ]);
     };
@@ -475,13 +474,13 @@ const LuminaDianFiscalDashboard: React.FC = () => {
 
         setIsCreating(true);
         const steps = [
-            'Conectando con API de Siigo en luminahub.com...',
-            'Generando estructura XML UBL 2.1 estándar de la DIAN...',
-            'Calculando impuestos exentos de IVA para exportación de tecnología...',
-            'Firmando digitalmente el XML con el certificado GSE de Jhoana Paola Cabana...',
-            'Generando algoritmo hash CUFE (Código Único de Factura Electrónica)...',
-            'Enviando payload cifrado a los servidores srv-dian.gov.co...',
-            '¡DIAN autoriza emisión! Respuesta: Código de estado 100 aprobado.'
+            '[PLANTILLA / SIMULADO] Preparando borrador local (sin conexión real a Siigo)...',
+            '[PLANTILLA / SIMULADO] Generando estructura XML UBL 2.1 de prueba...',
+            '[PLANTILLA / SIMULADO] Validando campos locales (regla cero autollenado)...',
+            '[PENDIENTE EXTERNO] Firma digital X.509 (.p12/.pfx) no ejecutada en navegador...',
+            '[PLANTILLA / SIMULADO] Generando hash CUFE de demostración (NO oficial)...',
+            '[PENDIENTE EXTERNO] Envío real a vpfe-hab.dian.gov.co requiere backend con certificado .p12/.pfx...',
+            '[PLANTILLA / SIMULADO] Borrador guardado localmente (SIN radicación ni aprobación DIAN).'
         ];
 
         for (let i = 0; i < steps.length; i++) {
@@ -489,8 +488,8 @@ const LuminaDianFiscalDashboard: React.FC = () => {
             await new Promise(resolve => setTimeout(resolve, 800));
         }
 
-        const cufeHash = 'cufe' + Math.random().toString(16).substr(2, 40) + '901a';
-        const newInvoiceNumber = 'SEC-' + (10420 + invoices.length + 1);
+        const cufeHash = 'sim-cufe-' + Math.random().toString(16).slice(2, 42);
+        const newInvoiceNumber = 'BORR-' + (10420 + invoices.length + 1);
         const newInv: Invoice = {
             id: String(invoices.length + 1),
             number: newInvoiceNumber,
@@ -498,16 +497,16 @@ const LuminaDianFiscalDashboard: React.FC = () => {
             concept: conceptInput,
             amountCOP: Number(amountCOPInput),
             amountUSD: Math.round(Number(amountCOPInput) / 3880), // Approx rate
-            status: 'Aprobado_DIAN',
+            status: 'Borrador',
             cufe: cufeHash,
             date: new Date().toISOString().split('T')[0],
-            synchronized: true
+            synchronized: false
         };
 
         setInvoices(prev => [newInv, ...prev]);
         setSyncLog(prev => [
-            `[${new Date().toLocaleTimeString()}] Factura ${newInvoiceNumber} firmada digitalmente y transmitida a la DIAN.`,
-            `[${new Date().toLocaleTimeString()}] CUFE: ${cufeHash}`,
+            `[${new Date().toLocaleTimeString()}] [PLANTILLA / SIMULADO] Borrador ${newInvoiceNumber} registrado localmente (NO radicado ante DIAN).`,
+            `[${new Date().toLocaleTimeString()}] Hash local de prueba: ${cufeHash}`,
             ...prev
         ]);
 
@@ -634,10 +633,10 @@ const LuminaDianFiscalDashboard: React.FC = () => {
 
                 {/* METRIC 3 */}
                 <div className="bg-black/30 border border-white/5 p-5 rounded-2xl">
-                    <p className="text-[9px] text-slate-500 font-bold uppercase tracking-widest">Servidor Heroku Sigo</p>
-                    <h4 className="text-base font-black text-emerald-400 font-mono mt-1">Online (100% SLA)</h4>
-                    <span className="text-[9px] text-slate-400 font-mono italic break-all block mt-1 hover:text-white transition-all">
-                        luminahub.com/api
+                    <p className="text-[9px] text-slate-500 font-bold uppercase tracking-widest">Conector ERP / Siigo</p>
+                    <h4 className="text-base font-black text-amber-400 font-mono mt-1">[PLANTILLA / SIMULADO]</h4>
+                    <span className="text-[9px] text-slate-400 font-mono italic break-all block mt-1">
+                        Endpoint externo no conectado
                     </span>
                 </div>
 
@@ -645,11 +644,11 @@ const LuminaDianFiscalDashboard: React.FC = () => {
                 <div className="bg-black/30 border border-white/5 p-5 rounded-2xl">
                     <p className="text-[9px] text-slate-500 font-bold uppercase tracking-widest">Estado Validación DIAN</p>
                     <div className="flex items-center gap-2 mt-1">
-                        <CheckCircle2 className="w-5 h-5 text-emerald-400" />
-                        <h4 className="text-base font-black text-white">Excelente</h4>
+                        <AlertTriangle className="w-5 h-5 text-amber-400" />
+                        <h4 className="text-base font-black text-amber-300">[PENDIENTE EXTERNO]</h4>
                     </div>
                     <p className="text-[9px] text-slate-400 mt-1 uppercase font-semibold">
-                        Estructura UBL 2.1 validada automáticamente
+                        Pre-validación local UBL 2.1 · Sin envío SOAP real a vpfe-hab.dian.gov.co
                     </p>
                 </div>
             </div>
@@ -664,7 +663,7 @@ const LuminaDianFiscalDashboard: React.FC = () => {
                         <div>
                             <h4 className="text-white text-xs font-black uppercase tracking-widest">¡Advertencia de Renovación de Firma DIAN!</h4>
                             <p className="text-slate-300 text-xs mt-1 leading-relaxed">
-                                Jhoana, tu certificado digital de representación legal expedido por la GSE expira pronto. La DIAN requiere que actualices tu archivo criptográfico (.p12/.pfx) con clave robusta de firmware para evitar interrupciones de facturación Siigo en <span className="text-amber-400 font-mono">luminahub.com</span>.
+                                Para habilitar envíos oficiales ante <span className="text-amber-400 font-mono">vpfe-hab.dian.gov.co</span>, se requiere cargar un certificado digital vigente (.p12/.pfx de una entidad certificadora acreditada por ONAC, ej. GSE o Certicámara) únicamente en variables seguras del servidor backend.
                             </p>
                         </div>
                     </div>
